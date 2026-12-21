@@ -2,6 +2,13 @@
 
 本文件记录 TermWork（燧岚工作台）的用户可见变更。格式参考 Keep a Changelog；版本号与根目录 `VERSION`、`TermWork/TermWork.csproj` 保持一致（`make verify` 校验）。每次程序更新都必须在此记录本次实际变更。
 
+## [1.1.1] - 2026-12-21
+
+### 修复
+
+- 修复 Claude / Codex 状态上报 hook 在非中文代码页的 Windows 上读取 stdin 时中文内容乱码的问题，hook 脚本改为按 UTF-8 显式解码事件 JSON
+- 补充 hook 测试的 stdin 编码设置，避免在英文系统或 CI 环境下中文消息被错误转码导致测试失败
+
 ## [1.1.0] - 2026-12-21
 
 ### 变更

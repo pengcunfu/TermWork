@@ -56,7 +56,8 @@ param(
 )
 $ErrorActionPreference = 'SilentlyContinue'
 try {
-    $raw = [Console]::In.ReadToEnd()
+    $reader = New-Object System.IO.StreamReader -ArgumentList ([Console]::OpenStandardInput()), ([System.Text.Encoding]::UTF8)
+    $raw = $reader.ReadToEnd()
     $payload = $null
     if (-not [string]::IsNullOrWhiteSpace($raw)) {
         try { $payload = $raw | ConvertFrom-Json } catch { }

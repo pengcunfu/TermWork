@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using TermWork.Core.Terminal.Services;
 
@@ -50,6 +51,7 @@ public class ClaudeHookTests
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                StandardInputEncoding = new UTF8Encoding(false),
                 CreateNoWindow = true,
             };
             startInfo.ArgumentList.Add("-NoProfile");
