@@ -6,12 +6,13 @@ import { FitAddon } from '@xterm/addon-fit'
 import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import { rpc } from '@/bridge/rpc'
-import { useTerminalsStore, registerTerminalWriter, type PaneLeaf } from '@/stores/terminals'
+import { useTerminalsStore, registerTerminalWriter, registerPaneInput, type PaneLeaf } from '@/stores/terminals'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useFilesStore } from '@/stores/files'
 import { useGitStore } from '@/stores/git'
 import { useAppStore } from '@/stores/app'
 import { utf8ToBase64 } from '@/utils/base64'
+import { formatDroppedPaths } from '@/utils/droppedPaths'
 import { useLayoutStore } from '@/stores/layout'
 import { xtermTheme } from '@/utils/theme'
 import { isClaudeCommand, prepareClaudeCommand } from '@/utils/claude'
@@ -34,12 +35,15 @@ const layout = useLayoutStore()
 const host = ref<HTMLDivElement>()
 const menu = ref<{ x: number; y: number } | null>(null)
 const menuHasSelection = ref(false)
-const dragOver = ref(false)
+const localDragOver = ref(false)
+/** 页面内拖拽（文件树等）或宿主上报的外部文件拖拽悬停在本窗格时都显示释放提示。 */
+const dragOver = computed(() => localDragOver.value || terminals.externalDragPaneId === props.leaf.id)
 
 let term: Terminal | null = null
 let fitAddon: FitAddon | null = null
 let resizeObserver: ResizeObserver | null = null
 let unregister: (() => void) | null = null
+let unregisterInput: (() => void) | null = null
 let inputBuffer = ''
 let inputTimer = 0
 let resizeTimer = 0
@@ -448,25 +452,25 @@ function onDragOver(event: DragEvent) {
   if (!hasPathDrag(event) && !hasFileDrop(event)) return
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
-  dragOver.value = true
+  localDragOver.value = true
 }
 
 function onDragLeave(event: DragEvent) {
-  if (!dragOver.value) return
+  if (!localDragOver.value) return
   const related = event.relatedTarget as Node | null
   if (related && (event.currentTarget as HTMLElement).contains(related)) return
-  dragOver.value = false
+  localDragOver.value = false
 }
 
 async function onDrop(event: DragEvent) {
   if (hasPathDrag(event)) {
     event.preventDefault()
-    dragOver.value = false
+    localDragOver.value = false
     const raw = event.dataTransfer?.getData('application/x-termwork-path')
     if (!raw) return
     try {
       const data = JSON.parse(raw) as { path?: string; isDir?: boolean }
-      if (data.path) insertPath(data.path)
+      if (data.path) insertPaths([data.path])
     } catch {
       // 忽略无法解析的拖拽数据
     }
@@ -475,7 +479,7 @@ async function onDrop(event: DragEvent) {
 
   if (!hasFileDrop(event)) return
   event.preventDefault()
-  dragOver.value = false
+  localDragOver.value = false
   const files = event.dataTransfer?.files
   if (!files || files.length === 0) return
   const droppedFiles = Array.from(files)
@@ -492,15 +496,9 @@ async function onDrop(event: DragEvent) {
   }
 }
 
-function formatPath(path: string): string {
-  let text = path.replace(/\/+$/, '')
-  if (/[\s"'&|<>^()$`;]/.test(text)) text = `"${text}"`
-  return text
-}
-
-function insertPaths(paths: string[]) {
-  if (paths.length === 0) return
-  const text = paths.map(formatPath).join(' ') + ' '
+/** 把文本直接键入当前终端（粘贴到 xterm，未挂载时写入会话）。 */
+function insertText(text: string) {
+  if (!text) return
   if (term) {
     term.paste(text)
     term.focus()
@@ -511,8 +509,8 @@ function insertPaths(paths: string[]) {
   void rpc.invoke('terminal.write', { sessionId, data: utf8ToBase64(text) }).catch(() => {})
 }
 
-function insertPath(path: string) {
-  insertPaths([path])
+function insertPaths(paths: string[]) {
+  insertText(formatDroppedPaths(paths))
 }
 
 watch(
@@ -552,6 +550,7 @@ watch(
 
 onMounted(() => {
   initTerminal()
+  unregisterInput = registerPaneInput(props.leaf.id, insertText)
   if (!props.leaf.sessionId && props.leaf.status === 'pending') {
     void spawn()
   } else if (props.leaf.sessionId) {
@@ -575,6 +574,8 @@ onBeforeUnmount(() => {
   webglRetryTimer = 0
   unregister?.()
   unregister = null
+  unregisterInput?.()
+  unregisterInput = null
   resizeObserver?.disconnect()
   resizeObserver = null
   webglAddon?.dispose()

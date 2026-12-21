@@ -683,6 +683,11 @@ export interface EventMap {
     /** Codex 真实会话 id（来自 hooks 载荷），用于持久化后续接。 */
     codexSessionId?: string
   }
+  /** 宿主接管外部文件拖放：拖拽经过窗口时上报视口坐标（CSS 像素），由页面定位所在终端窗格。 */
+  'terminal.externalDragOver': { x: number; y: number }
+  'terminal.externalDragLeave': Record<string, never>
+  /** 外部文件已在窗口中释放：paths 为资源管理器给出的真实绝对路径。 */
+  'terminal.filesDropped': { paths: string[]; x: number; y: number }
   'files.changed': { workspaceId: string; dirs: string[]; full: boolean; git: boolean }
   'claudeSkills.changed': { syncedAt?: string }
   'window.stateChanged': { state: string; maximized: boolean }

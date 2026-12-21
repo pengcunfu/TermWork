@@ -70,6 +70,16 @@ public partial class WebShellWindow : Window
         // WebView2 默认背景是白色：在页面首帧绘制前会露出一整块白屏。
         // 设为与窗口背景一致的深色，窗口显示即露出 WebView，加载在页面内完成。
         _browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0xFF, 0x1E, 0x1E, 0x1E);
+        // 外部文件拖放主通道是页面 DOM drop + postMessageWithAdditionalObjects（WebView2 读取 File 的真实路径），
+        // 必须保持 AllowExternalDrop 开启，否则页面内文件树等内部拖拽也会一并失效。
+        // 同时在 WPF 侧挂一份 FileDrop 兜底：若拖放没被 WebView2 接管，宿主直接读资源管理器给出的绝对路径，
+        // 带坐标通知页面插入到对应终端窗格。
+        _browser.AllowExternalDrop = true;
+        _browser.AllowDrop = true;
+        _browser.DragEnter += OnBrowserDragEnter;
+        _browser.DragOver += OnBrowserDragOver;
+        _browser.DragLeave += OnBrowserDragLeave;
+        _browser.Drop += OnBrowserDrop;
         BrowserHost.Children.Add(_browser);
 
         SourceInitialized += (_, _) => FramelessWindowFrame.Apply(this);
@@ -414,6 +424,67 @@ public partial class WebShellWindow : Window
         {
             return null;
         }
+    }
+
+    private DateTime _lastExternalDragPost = DateTime.MinValue;
+    private bool _externalDragActive;
+
+    private void OnBrowserDragEnter(object sender, DragEventArgs e) => HandleBrowserDragOver(e);
+
+    private void OnBrowserDragOver(object sender, DragEventArgs e) => HandleBrowserDragOver(e);
+
+    private void HandleBrowserDragOver(DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+            return;
+        e.Effects = DragDropEffects.Copy;
+        e.Handled = true;
+        _externalDragActive = true;
+        // 拖拽经过时坐标变化很频繁，限流后再通知页面，避免挤占 WebMessage 通道
+        DateTime now = DateTime.UtcNow;
+        if ((now - _lastExternalDragPost).TotalMilliseconds < 40)
+            return;
+        _lastExternalDragPost = now;
+        Point point = ToViewportPoint(e);
+        _bridge?.PostEvent("terminal.externalDragOver", new { x = point.X, y = point.Y });
+    }
+
+    private void OnBrowserDragLeave(object sender, DragEventArgs e)
+    {
+        if (!_externalDragActive)
+            return;
+        _externalDragActive = false;
+        _bridge?.PostEvent("terminal.externalDragLeave", new { });
+    }
+
+    private void OnBrowserDrop(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop))
+            return;
+        e.Handled = true;
+        _externalDragActive = false;
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] raw)
+            return;
+        var paths = new List<string>(raw.Length);
+        foreach (string path in raw)
+        {
+            if (!string.IsNullOrWhiteSpace(path))
+                paths.Add(path);
+        }
+        if (paths.Count == 0)
+            return;
+        Point point = ToViewportPoint(e);
+        _bridge?.PostEvent("terminal.filesDropped", new { paths, x = point.X, y = point.Y });
+    }
+
+    /// <summary>把 WPF 逻辑像素坐标换算为页面视口 CSS 像素坐标。</summary>
+    private Point ToViewportPoint(DragEventArgs e)
+    {
+        Point point = e.GetPosition(_browser);
+        double zoom = _browser.ZoomFactor;
+        if (zoom <= 0)
+            zoom = 1;
+        return new Point(point.X / zoom, point.Y / zoom);
     }
 
     private void ConfigureCore(CoreWebView2 core)

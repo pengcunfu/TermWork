@@ -107,6 +107,23 @@ export function registerTerminalWriter(sessionId: string, writer: (bytes: Uint8A
   }
 }
 
+// 窗格输入分发：外部拖入文件时宿主只知道鼠标坐标，页面定位到窗格后通过这里把文本交给对应终端
+const paneInputHandlers = new Map<string, (text: string) => void>()
+
+export function registerPaneInput(paneId: string, handler: (text: string) => void): () => void {
+  paneInputHandlers.set(paneId, handler)
+  return () => {
+    if (paneInputHandlers.get(paneId) === handler) paneInputHandlers.delete(paneId)
+  }
+}
+
+export function insertPaneText(paneId: string, text: string): boolean {
+  const handler = paneInputHandlers.get(paneId)
+  if (!handler || !text) return false
+  handler(text)
+  return true
+}
+
 function newId(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 }
@@ -299,6 +316,8 @@ export const useTerminalsStore = defineStore('terminals', {
     focusedPane: {} as Record<string, string>,
     /** 正在执行命令/任务的终端会话：sessionId -> busy（由后端作业对象子进程探测）。 */
     busySessions: {} as Record<string, boolean>,
+    /** 外部文件拖拽悬停的终端窗格 id（空字符串表示未悬停在终端上）。 */
+    externalDragPaneId: '',
     eventsBound: false,
   }),
   getters: {

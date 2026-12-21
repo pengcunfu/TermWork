@@ -44,11 +44,13 @@ CONFIG ?= Release
 ARGS   ?=
 UPGRADE_ARGS ?=
 BUMP_ARGS ?=
+# Port used by the Vite dev server during `make run` (TERMWORK_WEBUI_URL).
+VITE_PORT ?= 53917
 
 # ============================================================
 .DEFAULT_GOAL := help
 
-.PHONY: help build run test publish package upgrade bump-version verify release clean webui
+.PHONY: help build run run-prod test publish package upgrade bump-version verify release clean webui
 
 help:
 	@echo "TermWork - available commands"
@@ -56,7 +58,8 @@ help:
 	@echo ""
 	@echo "  make webui        Build the Vue single-page shell (webui/dist)"
 	@echo "  make build        Build webui then the solution ($(CONFIG))"
-	@echo "  make run          Build and run the WPF host (Debug)"
+	@echo "  make run          Run the WPF host (Debug) against the Vite dev server (fast, HMR)"
+	@echo "  make run-prod     Build webui, then run the WPF host (Debug) with embedded assets"
 	@echo "  make test         Run the xunit suite (TermWork.Tests)"
 	@echo "  make publish      Single-file publish -> $(PUBLISH_DIR)/"
 	@echo "  make package      Portable zip + NSIS installer -> $(RELEASE_DIR)/"
@@ -77,7 +80,36 @@ webui:
 build: webui
 	@dotnet build TermWork.slnx -c $(CONFIG) --nologo
 
-run: webui
+# Fast dev loop: start Vite dev server (same as `npm run dev`) and point the
+# WPF host at it via TERMWORK_WEBUI_URL. No webui build per launch; frontend
+# edits hot-reload. The dev server is stopped when the host exits.
+run:
+	@cd webui && { [ -d node_modules ] || npm install --no-audit --no-fund; }
+	@if [ ! -f webui/dist/index.html ]; then \
+		echo "[info] webui/dist missing, building once..."; \
+		cd webui && npm run build && cd ..; \
+	fi
+	@set -e; \
+	( cd webui && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port $(VITE_PORT) --strictPort ) & \
+	VITE_PID=$$!; \
+	trap 'kill $$VITE_PID 2>/dev/null || true' EXIT INT TERM; \
+	i=0; \
+	while ! curl -sf -o /dev/null "http://127.0.0.1:$(VITE_PORT)/"; do \
+		if ! kill -0 $$VITE_PID 2>/dev/null; then \
+			echo "[error] Vite dev server exited (port $(VITE_PORT) in use? override with VITE_PORT=...)"; \
+			exit 1; \
+		fi; \
+		i=$$((i + 1)); \
+		if [ $$i -gt 150 ]; then \
+			echo "[error] Vite dev server did not become ready on port $(VITE_PORT)"; \
+			exit 1; \
+		fi; \
+		sleep 0.2; \
+	done; \
+	echo "[ok] Vite dev server: http://127.0.0.1:$(VITE_PORT)/"; \
+	TERMWORK_WEBUI_URL="http://127.0.0.1:$(VITE_PORT)/" dotnet run --project $(CSPROJ) -c Debug
+
+run-prod: webui
 	@dotnet run --project $(CSPROJ) -c Debug
 
 test:

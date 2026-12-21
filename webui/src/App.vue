@@ -4,7 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { rpc } from '@/bridge/rpc'
 import { useAppStore } from '@/stores/app'
 import { useWorkspacesStore } from '@/stores/workspaces'
-import { useTerminalsStore } from '@/stores/terminals'
+import { insertPaneText, useTerminalsStore } from '@/stores/terminals'
 import { useFilesStore } from '@/stores/files'
 import { useLayoutStore } from '@/stores/layout'
 import { useGitStore } from '@/stores/git'
@@ -12,6 +12,7 @@ import { loadSession, saveSessionNow, scheduleSessionSave } from '@/utils/sessio
 import { applyDocumentTheme } from '@/utils/theme'
 import { applyMonacoTheme } from '@/utils/monaco'
 import { installWindowResize } from '@/utils/windowResize'
+import { formatDroppedPaths } from '@/utils/droppedPaths'
 import TitleBar from '@/components/layout/TitleBar.vue'
 import BrandLogo from '@/components/common/BrandLogo.vue'
 import WorkspaceRail from '@/components/layout/WorkspaceRail.vue'
@@ -197,6 +198,13 @@ function openRunningTerminals() {
   void terminals.refreshRunningTasks()
 }
 
+/** 视口坐标（CSS 像素）所在的终端窗格 id，不在任何终端窗格上时返回空字符串。 */
+function terminalPaneAt(x: number, y: number): string {
+  const element = document.elementFromPoint(x, y)
+  const pane = element?.closest<HTMLElement>('.term-pane')
+  return pane?.dataset.paneId ?? ''
+}
+
 onMounted(async () => {
   terminals.bindEvents()
   files.bindEvents()
@@ -216,6 +224,20 @@ onMounted(async () => {
   })
   rpc.on('window.notificationClicked', ({ sessionId }) => {
     if (sessionId) void jumpToSession(sessionId)
+  })
+  // 宿主接管的外部文件拖放：按视口坐标定位终端窗格，悬停高亮并在释放时插入真实路径
+  rpc.on('terminal.externalDragOver', ({ x, y }) => {
+    terminals.externalDragPaneId = terminalPaneAt(x, y)
+  })
+  rpc.on('terminal.externalDragLeave', () => {
+    terminals.externalDragPaneId = ''
+  })
+  rpc.on('terminal.filesDropped', ({ paths, x, y }) => {
+    terminals.externalDragPaneId = ''
+    const paneId = terminalPaneAt(x, y)
+    if (!paneId) return
+    const text = formatDroppedPaths(paths)
+    if (text) insertPaneText(paneId, text)
   })
   window.addEventListener('focus', onWindowFocus)
   window.addEventListener('keydown', onGlobalKeyDown, true)

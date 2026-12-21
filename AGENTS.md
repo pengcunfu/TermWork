@@ -27,7 +27,8 @@
 ## 常用命令
 
 ```bash
-make run         # 日常开发：构建 webui + Debug 启动
+make run         # 日常开发：启动 Vite dev server + Debug 启动（不构建 webui，前端热更新）
+make run-prod    # 构建 webui 后 Debug 启动（使用嵌入资源）
 make test        # 单元测试（Release）
 make publish     # 单文件发布（框架依赖）
 make package     # 便携 zip + NSIS 安装程序 -> publish/release/
