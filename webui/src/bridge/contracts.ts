@@ -331,7 +331,7 @@ export interface AppInfo {
   version: string
   dataDir: string
   shells: ShellInfo[]
-  /** TermDeck 生成的 Claude Code hooks 配置路径，启动 claude 时通过 --settings 注入。 */
+  /** TermWork 生成的 Claude Code hooks 配置路径，启动 claude 时通过 --settings 注入。 */
   claudeHooksSettings?: string
   /** Codex hooks 是否已写入 ~/.codex/hooks.json，为 true 时启动 codex 追加信任绕过参数。 */
   codexHooksInstalled?: boolean

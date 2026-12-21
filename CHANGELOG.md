@@ -1,6 +1,13 @@
 # Changelog
 
-本文件记录 TermDeck（燧岚工作台）的用户可见变更。格式参考 Keep a Changelog；版本号与根目录 `VERSION`、`TermDeck/TermDeck.csproj` 保持一致（`make verify` 校验）。每次程序更新都必须在此记录本次实际变更。
+本文件记录 TermWork（燧岚工作台）的用户可见变更。格式参考 Keep a Changelog；版本号与根目录 `VERSION`、`TermWork/TermWork.csproj` 保持一致（`make verify` 校验）。每次程序更新都必须在此记录本次实际变更。
+
+## [1.1.0] - 2026-12-21
+
+### 变更
+
+- 项目更名为 TermWork：程序集、可执行文件、安装目录（`%LOCALAPPDATA%\Programs\TermWork`）、用户数据目录（`文档\FNSoftware\TermWork`）、环境变量（`TERMWORK_DATA_DIR`、`TERMWORK_WEBUI_URL`、`TERMWORK_WEBUI_DEVTOOLS`、`TERMWORK_WEBVIEW2_USER_DATA_FOLDER`、`TERMWORK_SESSION_ID`）与前端本地存储键同步更新，仓库地址迁移至 `https://github.com/pengcunfu/TermWork`
+- 旧版 `TermDeck` 的用户数据目录、安装目录与本地存储不会自动迁移，升级后需重新添加工作空间
 
 ## [1.0.8] - 2026-12-18
 

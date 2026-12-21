@@ -436,7 +436,7 @@ function clearScreen() {
 
 function hasPathDrag(event: DragEvent): boolean {
   const types = event.dataTransfer?.types
-  return !!types && Array.from(types).includes('application/x-termdeck-path')
+  return !!types && Array.from(types).includes('application/x-termwork-path')
 }
 
 function hasFileDrop(event: DragEvent): boolean {
@@ -462,7 +462,7 @@ async function onDrop(event: DragEvent) {
   if (hasPathDrag(event)) {
     event.preventDefault()
     dragOver.value = false
-    const raw = event.dataTransfer?.getData('application/x-termdeck-path')
+    const raw = event.dataTransfer?.getData('application/x-termwork-path')
     if (!raw) return
     try {
       const data = JSON.parse(raw) as { path?: string; isDir?: boolean }

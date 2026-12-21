@@ -1,6 +1,6 @@
 export type ThemeMode = 'dark' | 'light'
 
-const STORAGE_KEY = 'termdeck.theme'
+const STORAGE_KEY = 'termwork.theme'
 
 export function loadStoredTheme(): ThemeMode {
   try {

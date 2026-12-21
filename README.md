@@ -1,14 +1,14 @@
-# TermDeck（燧岚工作台）
+# TermWork（燧岚工作台）
 
-[![Release](https://img.shields.io/github/v/release/pengcunfu/TermDeck?label=release&color=2f81f7)](https://github.com/pengcunfu/TermDeck/releases/latest)
-[![License](https://img.shields.io/github/license/pengcunfu/TermDeck?color=2f81f7)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078d4)](https://github.com/pengcunfu/TermDeck/releases/latest)
+[![Release](https://img.shields.io/github/v/release/pengcunfu/TermWork?label=release&color=2f81f7)](https://github.com/pengcunfu/TermWork/releases/latest)
+[![License](https://img.shields.io/github/license/pengcunfu/TermWork?color=2f81f7)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078d4)](https://github.com/pengcunfu/TermWork/releases/latest)
 [![.NET](https://img.shields.io/badge/.NET-10-512bd4)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![Vue](https://img.shields.io/badge/Vue-3-42b883)](https://vuejs.org/)
 
 Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 ConPTY 终端、文件浏览与预览编辑、Git 日常操作收进同一个轻量桌面窗口。特别适合同时开多个项目的 Claude Code / Codex——应用只管理终端，不干预 CLI 本身。
 
-[下载最新版](https://github.com/pengcunfu/TermDeck/releases/latest) · [问题反馈](https://github.com/pengcunfu/TermDeck/issues) · [更新日志](CHANGELOG.md)
+[下载最新版](https://github.com/pengcunfu/TermWork/releases/latest) · [问题反馈](https://github.com/pengcunfu/TermWork/issues) · [更新日志](CHANGELOG.md)
 
 ## 功能特性
 
@@ -31,15 +31,15 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 - **一键 Claude**：工具栏「Claude」按钮直接在工作空间根目录拉起 `claude`；每个工作空间可配置默认 shell 与启动命令
 - **会话续接**：不自行指定会话 id，由 hooks 上报 Claude 生成的真实 session id，应用重启 / 异常退出后自动用 `--resume <id>` 接回原会话（包括用户手动输入 `claude` 启动的会话）；旧会话无 id 时退化为 `--continue`
 - **状态提醒**：通过 Claude 用户设置中的 hooks 感知任意终端里的 Claude Code，窗格、标签与工作空间栏实时显示「运行中 / 需要确认 / 已完成」；窗口不在前台或终端不可见时，还会闪烁任务栏、播放提示音并弹出 Windows 系统通知，点击通知跳转到对应终端
-- **会话管理**：侧栏「会话」页签读取 `~/.claude/projects` 中的会话记录，按当前工作空间列出 VS Code / 终端里产生的 Claude Code 会话，支持搜索、一键在 TermDeck 终端继续（`claude --resume`）、复制会话 ID 与删除
+- **会话管理**：侧栏「会话」页签读取 `~/.claude/projects` 中的会话记录，按当前工作空间列出 VS Code / 终端里产生的 Claude Code 会话，支持搜索、一键在 TermWork 终端继续（`claude --resume`）、复制会话 ID 与删除
 - **技能面板**：扫描用户级 `~/.claude/skills` 与项目级 `.claude/skills` 中的 Claude Code 技能，可直接编辑技能文件并支持 Markdown 与媒体预览，用户级技能目录实时镜像备份到工作台数据目录并支持恢复
 
 ### Codex 集成
 
-- **一键 Codex**：工具栏「Codex」按钮直接在工作空间根目录拉起 `codex`；启动时自动追加 `--dangerously-bypass-hook-trust`，让 TermDeck 写入 `~/.codex/hooks.json` 的状态上报 hooks 直接生效
+- **一键 Codex**：工具栏「Codex」按钮直接在工作空间根目录拉起 `codex`；启动时自动追加 `--dangerously-bypass-hook-trust`，让 TermWork 写入 `~/.codex/hooks.json` 的状态上报 hooks 直接生效
 - **会话续接**：不自行指定会话 id，由 Codex hooks 上报真实 session id，应用重启 / 异常退出后自动用 `codex resume <id>` 接回原会话；旧会话无 id 时退化为 `codex resume --last`
 - **状态提醒**：通过 Codex hooks 感知 Codex 运行状态，窗格、标签与工作空间栏实时显示「运行中 / 需要确认 / 已完成」；窗口不在前台或终端不可见时闪烁任务栏、播放提示音并弹出 Windows 系统通知，点击通知跳转到对应终端
-- **会话管理**：侧栏「Codex」页签读取 `~/.codex/sessions` 中的 rollout 记录，按当前工作空间列出终端 / 桌面端产生的 Codex 会话，支持搜索、一键在 TermDeck 终端继续（`codex resume`）、复制会话 ID 与删除
+- **会话管理**：侧栏「Codex」页签读取 `~/.codex/sessions` 中的 rollout 记录，按当前工作空间列出终端 / 桌面端产生的 Codex 会话，支持搜索、一键在 TermWork 终端继续（`codex resume`）、复制会话 ID 与删除
 
 ### 文件与编辑
 
@@ -77,12 +77,12 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 
 ## 下载与安装
 
-最新正式版发布在 [GitHub Releases](https://github.com/pengcunfu/TermDeck/releases/latest)：
+最新正式版发布在 [GitHub Releases](https://github.com/pengcunfu/TermWork/releases/latest)：
 
 | 文件 | 说明 |
 |------|------|
-| `TermDeck-<ver>-win-x64-setup.exe` | NSIS 安装程序，按用户安装到 `%LOCALAPPDATA%\Programs\TermDeck`，无需管理员权限 |
-| `TermDeck-<ver>-win-x64.zip` | 便携版，解压即用 |
+| `TermWork-<ver>-win-x64-setup.exe` | NSIS 安装程序，按用户安装到 `%LOCALAPPDATA%\Programs\TermWork`，无需管理员权限 |
+| `TermWork-<ver>-win-x64.zip` | 便携版，解压即用 |
 | `*.sha256` | 对应文件的 SHA256 校验值 |
 
 ### 系统要求
@@ -92,11 +92,11 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 - WebView2 Runtime（Windows 11 通常已内置）
 - Git（Git 面板需要，已在 PATH 中）
 
-用户数据保存在 `文档\FNSoftware\TermDeck\`（可用环境变量 `TERMDECK_DATA_DIR` 覆盖）。
+用户数据保存在 `文档\FNSoftware\TermWork\`（可用环境变量 `TERMWORK_DATA_DIR` 覆盖）。
 
 ### 快速上手
 
-1. 下载并运行安装程序（或解压便携版运行 `TermDeck.exe`）
+1. 下载并运行安装程序（或解压便携版运行 `TermWork.exe`）
 2. 添加项目目录为工作空间
 3. 在终端中启动 Shell 或点击「Claude」按钮
 4. 在侧栏切换文件、Git、会话、技能与 Makefile 面板
@@ -118,21 +118,21 @@ make webui        # 构建 Vue 单页（首次自动 npm install）
 make build        # Release 构建整个解决方案
 make run          # Debug 构建并启动
 make test         # xunit 单元测试（含 ConPTY 集成测试）
-make publish      # 单文件发布 -> publish/win-x64/TermDeck.exe
+make publish      # 单文件发布 -> publish/win-x64/TermWork.exe
 make package      # 便携 zip + NSIS 安装程序 -> publish/release/
 make verify       # 校验 VERSION / csproj / CHANGELOG 一致
 make release      # 校验后打 v<VER> 标签并推送，触发 GitHub Actions 发布
 make bump-version # 仅递增版本号并同步 VERSION / csproj
 ```
 
-前端开发时可在 `webui/` 运行 `npm run dev`，再以环境变量 `TERMDECK_WEBUI_URL=http://localhost:5173` 启动宿主直接加载 dev server；`TERMDECK_WEBUI_DEVTOOLS=1` 打开 DevTools。
+前端开发时可在 `webui/` 运行 `npm run dev`，再以环境变量 `TERMWORK_WEBUI_URL=http://localhost:5173` 启动宿主直接加载 dev server；`TERMWORK_WEBUI_DEVTOOLS=1` 打开 DevTools。
 
 ## 项目结构
 
 ```
-TermDeck/        WPF 宿主（无边框窗口、WebView2、JSON-RPC bridge、本地媒体文件服务）
-TermDeck.Core/   服务层（ConPTY 终端、工作空间、文件服务与监听、Git CLI 封装、会话存储）
-TermDeck.Tests/  xunit 单元测试（Git 解析器、路径安全、编码检测、ConPTY 集成）
+TermWork/        WPF 宿主（无边框窗口、WebView2、JSON-RPC bridge、本地媒体文件服务）
+TermWork.Core/   服务层（ConPTY 终端、工作空间、文件服务与监听、Git CLI 封装、会话存储）
+TermWork.Tests/  xunit 单元测试（Git 解析器、路径安全、编码检测、ConPTY 集成）
 webui/           Vue 3 + Vite + TS 单页（构建产物嵌入 exe）
 scripts/         构建、发布与版本校验脚本
 docs/            设计与开发参考文档
@@ -140,11 +140,11 @@ docs/            设计与开发参考文档
 
 ## 架构
 
-`.NET 10 + WPF 薄宿主 + WebView2`：WPF 只负责窗口与托盘级事务，界面是嵌入 exe 的 Vue 3 + TypeScript + Pinia + Element Plus 单页应用（xterm.js 终端、Monaco 编辑器），进程内通过 WebMessage JSON-RPC 调用 `TermDeck.Core` 服务层，无本地 HTTP 服务。
+`.NET 10 + WPF 薄宿主 + WebView2`：WPF 只负责窗口与托盘级事务，界面是嵌入 exe 的 Vue 3 + TypeScript + Pinia + Element Plus 单页应用（xterm.js 终端、Monaco 编辑器），进程内通过 WebMessage JSON-RPC 调用 `TermWork.Core` 服务层，无本地 HTTP 服务。
 
 ## 参与贡献
 
-欢迎通过 [Issues](https://github.com/pengcunfu/TermDeck/issues) 反馈问题或提出建议，也欢迎提交 Pull Request：
+欢迎通过 [Issues](https://github.com/pengcunfu/TermWork/issues) 反馈问题或提出建议，也欢迎提交 Pull Request：
 
 1. Fork 本仓库并从 `main` 创建分支
 2. 修改代码后运行 `make test`，涉及用户可见变更时同步更新 `CHANGELOG.md`
@@ -154,7 +154,7 @@ docs/            设计与开发参考文档
 
 ## 版本发布
 
-- 版本号以根目录 `VERSION`、`TermDeck/TermDeck.csproj` 与 `CHANGELOG.md` 为准
+- 版本号以根目录 `VERSION`、`TermWork/TermWork.csproj` 与 `CHANGELOG.md` 为准
 - 推送 `v*.*.*` 标签后，由 [Release 工作流](.github/workflows/release.yml) 自动校验版本、构建前端、运行测试、打包并发布 GitHub Release
 - 完整变更记录见 [CHANGELOG.md](CHANGELOG.md)
 

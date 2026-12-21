@@ -1,18 +1,18 @@
-# Upgrade a production TermDeck install by running the NSIS setup silently:
+# Upgrade a production TermWork install by running the NSIS setup silently:
 #   backup old exe -> setup /S -> verify new exe -> start new version.
 # The setup stops the running instance, installs to the recorded InstallLocation
-# (or %LOCALAPPDATA%\Programs\TermDeck), and writes the uninstall registry keys.
+# (or %LOCALAPPDATA%\Programs\TermWork), and writes the uninstall registry keys.
 # If the new exe fails to start, the old exe is restored and started again.
 #
 # Usage:
 #   .\scripts\upgrade.ps1 -ReleaseDir publish\release
-#   .\scripts\upgrade.ps1 -Setup publish\release\TermDeck-0.2.3-win-x64-setup.exe
+#   .\scripts\upgrade.ps1 -Setup publish\release\TermWork-0.2.3-win-x64-setup.exe
 #   .\scripts\upgrade.ps1 -ReleaseDir publish\release -DryRun
 #
-# If this script is started from a terminal hosted by TermDeck itself, the
+# If this script is started from a terminal hosted by TermWork itself, the
 # installer's taskkill /T would kill the script and the setup mid-upgrade.
 # In that case the script relaunches itself as a detached worker (spawned by
-# WmiPrvSE, outside TermDeck's process tree and ConPTY job object) and exits.
+# WmiPrvSE, outside TermWork's process tree and ConPTY job object) and exits.
 #
 # Keep this script ASCII-only for Windows PowerShell 5.1.
 
@@ -62,7 +62,7 @@ function Step([string]$Message) {
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 # Read the exe name from the project instead of duplicating it here.
-$project = Join-Path $root 'TermDeck\TermDeck.csproj'
+$project = Join-Path $root 'TermWork\TermWork.csproj'
 [xml]$projectXml = [System.IO.File]::ReadAllText($project, [System.Text.Encoding]::UTF8)
 $assemblyName = $projectXml.Project.PropertyGroup.AssemblyName
 if (-not $assemblyName) {
@@ -95,7 +95,7 @@ if (-not (Test-Path -LiteralPath $Setup -PathType Leaf)) {
 $appExe = Join-Path $ReleaseDir "app-publish\$assemblyName.exe"
 
 function Get-InstallDir {
-    $regPath = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\TermDeck'
+    $regPath = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\TermWork'
     try {
         $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regPath)
         if ($key) {
@@ -108,7 +108,7 @@ function Get-InstallDir {
     } catch {
         # Fall back to the default per-user location.
     }
-    return (Join-Path $env:LOCALAPPDATA 'Programs\TermDeck')
+    return (Join-Path $env:LOCALAPPDATA 'Programs\TermWork')
 }
 
 $installDir = Get-InstallDir
@@ -188,7 +188,7 @@ if ($DryRun) {
     exit 0
 }
 
-# Running from a TermDeck terminal: the installer kills TermDeck's process tree
+# Running from a TermWork terminal: the installer kills TermWork's process tree
 # (and its ConPTY job object), which would kill this script and the setup.
 # Relaunch as a detached worker through WMI and exit so the upgrade survives.
 if (-not $Detached -and (Test-AncestorProcess "$assemblyName.exe")) {
@@ -234,7 +234,7 @@ if (Test-Path -LiteralPath $targetExe -PathType Leaf) {
 Step "running silent install: $Setup /S"
 try {
     # Do NOT use Start-Process -Wait: it also waits for child processes, and the
-    # setup starts the new TermDeck.exe, which never exits. Wait only for setup.
+    # setup starts the new TermWork.exe, which never exits. Wait only for setup.
     $setupProc = Start-Process -FilePath $Setup -ArgumentList '/S' -PassThru
     $setupProc.WaitForExit()
     $setupExit = $setupProc.ExitCode

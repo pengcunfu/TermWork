@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="TermWork.Core/TermWork.Core.csproj" />
+  <Project Path="TermWork.Tests/TermWork.Tests.csproj" />
+  <Project Path="TermWork/TermWork.csproj" />
+</Solution>

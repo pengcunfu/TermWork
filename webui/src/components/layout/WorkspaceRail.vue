@@ -30,7 +30,7 @@ const RAIL_LIST_WIDTH = 170
 
 const listMode = computed(() => layout.workspaceRailMode === 'list')
 
-const COLLAPSED_KEY = 'termdeck.collapsedWorkspaces'
+const COLLAPSED_KEY = 'termwork.collapsedWorkspaces'
 function loadCollapsed(): string[] {
   try {
     const raw = localStorage.getItem(COLLAPSED_KEY)

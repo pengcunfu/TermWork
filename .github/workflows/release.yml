@@ -1,6 +1,6 @@
 name: Release
 
-# 发版前请同步：VERSION、TermDeck.csproj（Version 等）、CHANGELOG.md，再打标签 vX.Y.Z
+# 发版前请同步：VERSION、TermWork.csproj（Version 等）、CHANGELOG.md，再打标签 vX.Y.Z
 on:
   push:
     tags:
@@ -15,10 +15,10 @@ on:
 env:
   DOTNET_VERSION: '10.0.x'
   NODE_VERSION: '24'
-  CSPROJ: TermDeck/TermDeck.csproj
-  APP_ID: TermDeck
+  CSPROJ: TermWork/TermWork.csproj
+  APP_ID: TermWork
   PRODUCT_NAME: 燧岚工作台
-  ARTIFACT_NAME: TermDeck
+  ARTIFACT_NAME: TermWork
   COMPANY_NAME: 燧岚
   RUNTIME: win-x64
 
@@ -70,22 +70,22 @@ jobs:
             Git tag:     $tag ($semver)
             VERSION:     $versionFile
 
-          Before releasing, set VERSION, TermDeck.csproj <Version>, and CHANGELOG ## [$semver], then commit and tag again.
+          Before releasing, set VERSION, TermWork.csproj <Version>, and CHANGELOG ## [$semver], then commit and tag again.
           "@
           }
 
-          $csproj = Get-Content TermDeck/TermDeck.csproj -Raw
+          $csproj = Get-Content TermWork/TermWork.csproj -Raw
           if ($csproj -notmatch '<Version>\s*([^\s<]+)\s*</Version>') {
-            Fail 'Could not parse <Version> from TermDeck.csproj'
+            Fail 'Could not parse <Version> from TermWork.csproj'
           }
           $csprojVersion = $Matches[1]
           if ($csprojVersion -ne $semver) {
             Fail @"
           Version mismatch:
             Git tag:              $semver
-            TermDeck.csproj:      $csprojVersion
+            TermWork.csproj:      $csprojVersion
 
-          Update <Version> in TermDeck.csproj to match the tag.
+          Update <Version> in TermWork.csproj to match the tag.
           "@
           }
 
@@ -139,7 +139,7 @@ jobs:
       # Service-layer unit tests gate the release: a failing suite must never
       # produce an installer. Only the test project runs, never the WPF host.
       - name: Run tests
-        run: dotnet test TermDeck.Tests/TermDeck.Tests.csproj -c Release --nologo
+        run: dotnet test TermWork.Tests/TermWork.Tests.csproj -c Release --nologo
 
       # 安装程序由 NSIS 生成。windows-latest 通常自带 NSIS，缺失时用 Chocolatey 安装。
       - name: Ensure NSIS
@@ -170,16 +170,16 @@ jobs:
           $version = '${{ steps.version.outputs.semver }}'
           $releaseDir = 'artifacts/release'
           $expected = @(
-            "$releaseDir/TermDeck-$version-${{ env.RUNTIME }}.zip",
-            "$releaseDir/TermDeck-$version-${{ env.RUNTIME }}.zip.sha256",
-            "$releaseDir/TermDeck-$version-${{ env.RUNTIME }}-setup.exe",
-            "$releaseDir/TermDeck-$version-${{ env.RUNTIME }}-setup.exe.sha256"
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip",
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip.sha256",
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe",
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe.sha256"
           )
           foreach ($path in $expected) {
             if (-not (Test-Path $path)) { throw "发布产物缺失: $path" }
           }
 
-          $setup = Join-Path $releaseDir "TermDeck-$version-${{ env.RUNTIME }}-setup.exe"
+          $setup = Join-Path $releaseDir "TermWork-$version-${{ env.RUNTIME }}-setup.exe"
           $setupInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($setup)
           if ($setupInfo.ProductVersion -notlike "$version*") {
             throw "安装程序 ProductVersion 为 '$($setupInfo.ProductVersion)'，期望 '$version'"
@@ -220,10 +220,10 @@ jobs:
           $version = '${{ steps.version.outputs.semver }}'
           $releaseDir = 'artifacts/release'
           $assets = @(
-            "$releaseDir/TermDeck-$version-${{ env.RUNTIME }}.zip",
-            "$releaseDir/TermDeck-$version-${{ env.RUNTIME }}.zip.sha256",
-            "$releaseDir/TermDeck-$version-${{ env.RUNTIME }}-setup.exe",
-            "$releaseDir/TermDeck-$version-${{ env.RUNTIME }}-setup.exe.sha256"
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip",
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip.sha256",
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe",
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe.sha256"
           )
 
           $ghArgs = @('release', 'create', '${{ github.ref_name }}') + $assets + @(

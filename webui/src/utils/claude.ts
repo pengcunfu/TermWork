@@ -25,7 +25,7 @@ export function hasExplicitSessionArgs(command: string): boolean {
 }
 
 /**
- * 把 `claude` 启动命令改写成带会话参数与 TermDeck hooks 配置的版本：
+ * 把 `claude` 启动命令改写成带会话参数与 TermWork hooks 配置的版本：
  * - 已有 sessionId：`claude --resume <id>`
  * - 从旧会话恢复且无 id：`claude --continue`（接该目录最近一次会话）
  * - 新终端：直接启动 `claude`，不自行指定会话 id，真实 id 由 hooks 上报后记录

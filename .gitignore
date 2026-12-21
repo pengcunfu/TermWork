@@ -14,7 +14,7 @@ webui/dist/
 
 # Logs & temp
 *.log
-termdeck-*.log
+termwork-*.log
 
 # IDE
 .vs/
@@ -22,4 +22,4 @@ termdeck-*.log
 *.stackdump
 
 # Release zip
-TermDeck-*.zip
+TermWork-*.zip

@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia'
 import { applyDocumentTheme, loadStoredTheme, storeTheme, type ThemeMode } from '@/utils/theme'
 
-const WORD_WRAP_KEY = 'termdeck.wordWrap'
-const RAIL_MODE_KEY = 'termdeck.workspaceRailMode'
-const GIT_QUICK_DIFF_KEY = 'termdeck.git.quickDiff'
-const GIT_BLAME_KEY = 'termdeck.git.blame'
+const WORD_WRAP_KEY = 'termwork.wordWrap'
+const RAIL_MODE_KEY = 'termwork.workspaceRailMode'
+const GIT_QUICK_DIFF_KEY = 'termwork.git.quickDiff'
+const GIT_BLAME_KEY = 'termwork.git.blame'
 
 export type WorkspaceRailMode = 'icons' | 'list'
 

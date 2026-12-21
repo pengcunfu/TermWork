@@ -386,7 +386,7 @@ const menuItems = computed<ContextMenuItem[]>(() => {
 function onDragStart(event: DragEvent, entry: FileEntry) {
   if (!event.dataTransfer) return
   const payload = JSON.stringify({ path: entry.path, name: entry.name, isDir: entry.isDir })
-  event.dataTransfer.setData('application/x-termdeck-path', payload)
+  event.dataTransfer.setData('application/x-termwork-path', payload)
   event.dataTransfer.setData('text/plain', entry.path)
   event.dataTransfer.effectAllowed = 'copy'
   draggingPath.value = entry.path

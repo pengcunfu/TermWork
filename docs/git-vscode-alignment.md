@@ -1,6 +1,6 @@
 # Git 面板对齐 VS Code 分期任务
 
-目标：把 TermDeck 的 Git 面板做到与 VS Code 源代码管理面板一致的核心功能与交互体验。所有 Git 命令走 `GitCli`，前后端契约同步修改 `webui/src/bridge/contracts.ts` 与 `TermDeck/WebShell/WebShellBridge.cs`。
+目标：把 TermWork 的 Git 面板做到与 VS Code 源代码管理面板一致的核心功能与交互体验。所有 Git 命令走 `GitCli`，前后端契约同步修改 `webui/src/bridge/contracts.ts` 与 `TermWork/WebShell/WebShellBridge.cs`。
 
 ## 第一期：核心日常体验
 

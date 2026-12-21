@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Generate TermDeck app icon (TermDeck/Resources/icon.ico) with Pillow.
+"""Generate TermWork app icon (TermWork/Resources/icon.ico) with Pillow.
 
 图形与 DevEnv 的 logo 一致（64 单位坐标系：圆角盒体 + 提示符 >_），盒体改为黑色。
 """
@@ -9,7 +9,7 @@ from io import BytesIO
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, 'TermDeck', 'Resources', 'icon.ico')
+OUT = os.path.join(ROOT, 'TermWork', 'Resources', 'icon.ico')
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 
 # ---- 调色板（与 DevEnv logo 一致，盒体由青色改为黑色）----

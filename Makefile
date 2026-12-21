@@ -1,5 +1,5 @@
 # ============================================================
-#  TermDeck - build / release entry point
+#  TermWork - build / release entry point
 #  Run `make` (or `make help`) for the target list.
 #
 #  KEEP THIS FILE PURE ASCII. GNU Make on Windows transcodes
@@ -26,8 +26,8 @@ endif
 # ============================================================
 #  CONFIG
 # ============================================================
-APP_ID      := TermDeck
-CSPROJ      := TermDeck/TermDeck.csproj
+APP_ID      := TermWork
+CSPROJ      := TermWork/TermWork.csproj
 RUNTIME     := win-x64
 
 PUBLISH_DIR := publish/$(RUNTIME)
@@ -35,7 +35,7 @@ RELEASE_DIR := publish/release
 
 # Production install replaced by `make upgrade` (Windows only).
 # The setup is installed silently to the recorded InstallLocation, or
-# %LOCALAPPDATA%\Programs\TermDeck when none is recorded.
+# %LOCALAPPDATA%\Programs\TermWork when none is recorded.
 VER := $(strip $(file <VERSION))
 
 PS ?= $(if $(wildcard C:/Program$(sp)Files/PowerShell/7/pwsh.exe),pwsh,powershell)
@@ -51,18 +51,18 @@ BUMP_ARGS ?=
 .PHONY: help build run test publish package upgrade bump-version verify release clean webui
 
 help:
-	@echo "TermDeck - available commands"
+	@echo "TermWork - available commands"
 	@echo "$(if $(VER),  current version: $(VER),[warn] VERSION file missing)"
 	@echo ""
 	@echo "  make webui        Build the Vue single-page shell (webui/dist)"
 	@echo "  make build        Build webui then the solution ($(CONFIG))"
 	@echo "  make run          Build and run the WPF host (Debug)"
-	@echo "  make test         Run the xunit suite (TermDeck.Tests)"
+	@echo "  make test         Run the xunit suite (TermWork.Tests)"
 	@echo "  make publish      Single-file publish -> $(PUBLISH_DIR)/"
 	@echo "  make package      Portable zip + NSIS installer -> $(RELEASE_DIR)/"
 	@echo "  make upgrade      Bump patch version, package, then silently install the NSIS setup"
 	@echo "  make bump-version Bump version only (VERSION + csproj; CHANGELOG written separately)"
-	@echo "  make verify       Check VERSION / TermDeck.csproj / CHANGELOG agree"
+	@echo "  make verify       Check VERSION / TermWork.csproj / CHANGELOG agree"
 	@echo "  make release      verify, then tag v<VER> and push (starts the CI release)"
 	@echo "  make clean        Remove build output"
 	@echo ""
@@ -75,13 +75,13 @@ webui:
 	@cd webui && { [ -d node_modules ] || npm install --no-audit --no-fund; } && npm run build
 
 build: webui
-	@dotnet build TermDeck.slnx -c $(CONFIG) --nologo
+	@dotnet build TermWork.slnx -c $(CONFIG) --nologo
 
 run: webui
 	@dotnet run --project $(CSPROJ) -c Debug
 
 test:
-	@dotnet test TermDeck.Tests/TermDeck.Tests.csproj -c $(CONFIG) --nologo
+	@dotnet test TermWork.Tests/TermWork.Tests.csproj -c $(CONFIG) --nologo
 
 publish: webui
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1 $(ARGS)
@@ -118,7 +118,7 @@ release: verify
 	@echo "[ok] pushed v$(VER) - GitHub Actions is now building the release"
 
 clean:
-	@rm -rf TermDeck/bin TermDeck/obj TermDeck.Core/bin TermDeck.Core/obj \
-		TermDeck.Tests/bin TermDeck.Tests/obj bin obj "$(PUBLISH_DIR)" \
-		TermDeck-*.zip webui/dist
+	@rm -rf TermWork/bin TermWork/obj TermWork.Core/bin TermWork.Core/obj \
+		TermWork.Tests/bin TermWork.Tests/obj bin obj "$(PUBLISH_DIR)" \
+		TermWork-*.zip webui/dist
 	@echo "[ok] cleaned build output"

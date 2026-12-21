@@ -131,7 +131,7 @@ onMounted(() => {
   if (!container.value) return
   ensureMonacoTheme()
   diffEditor = monaco.editor.createDiffEditor(container.value, {
-    theme: layout.theme === 'light' ? 'termdeck-light' : 'termdeck-dark',
+    theme: layout.theme === 'light' ? 'termwork-light' : 'termwork-dark',
     automaticLayout: false,
     readOnly: true,
     originalEditable: false,
@@ -186,7 +186,7 @@ watch(
 watch(
   () => layout.theme,
   (theme) => {
-    monaco.editor.setTheme(theme === 'light' ? 'termdeck-light' : 'termdeck-dark')
+    monaco.editor.setTheme(theme === 'light' ? 'termwork-light' : 'termwork-dark')
   },
 )
 

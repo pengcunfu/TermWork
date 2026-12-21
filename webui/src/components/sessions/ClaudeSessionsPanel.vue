@@ -248,7 +248,7 @@ onBeforeUnmount(() => {
           <button
             class="act-btn primary"
             :class="{ opened: isOpen(session) }"
-            :title="isOpen(session) ? '切换到已打开的终端' : '在 TermDeck 终端中继续该会话'"
+            :title="isOpen(session) ? '切换到已打开的终端' : '在 TermWork 终端中继续该会话'"
             @click.stop="resume(session)"
           >
             <svg v-if="!isOpen(session)" width="11" height="11" viewBox="0 0 12 12">

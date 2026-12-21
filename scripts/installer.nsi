@@ -1,7 +1,7 @@
-﻿; TermDeck installer (NSIS 3, Unicode).
+﻿; TermWork installer (NSIS 3, Unicode).
 ;
-; Per-user install to %LOCALAPPDATA%\Programs\TermDeck, no elevation needed.
-; User data stays in Documents\FNSoftware\TermDeck and is only removed when the
+; Per-user install to %LOCALAPPDATA%\Programs\TermWork, no elevation needed.
+; User data stays in Documents\FNSoftware\TermWork and is only removed when the
 ; user confirms during uninstall.
 ;
 ; Build with:
@@ -24,7 +24,7 @@ ManifestSupportedOS Win10
     !error "OUTFILE is required"
 !endif
 !ifndef APP_EXE
-    !define APP_EXE "TermDeck.exe"
+    !define APP_EXE "TermWork.exe"
 !endif
 !ifndef LICENSE_FILE
     !define LICENSE_FILE "..\LICENSE"
@@ -33,16 +33,16 @@ ManifestSupportedOS Win10
     !define NOTICE_FILE "..\NOTICE"
 !endif
 !ifndef ICON_FILE
-    !define ICON_FILE "..\TermDeck\Resources\icon.ico"
+    !define ICON_FILE "..\TermWork\Resources\icon.ico"
 !endif
 
 !define PRODUCT_NAME "燧岚工作台"
 !define PRODUCT_PUBLISHER "燧岚"
-!define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TermDeck"
+!define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TermWork"
 
 Name "${PRODUCT_NAME} ${APP_VERSION}"
 OutFile "${OUTFILE}"
-InstallDir "$LOCALAPPDATA\Programs\TermDeck"
+InstallDir "$LOCALAPPDATA\Programs\TermWork"
 InstallDirRegKey HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -159,7 +159,7 @@ Section "主程序" SecMain
     RMDir "$SMPROGRAMS\燧岚终端台"
     CreateDirectory "$SMPROGRAMS\燧岚工作台"
     CreateShortCut "$SMPROGRAMS\燧岚工作台\燧岚工作台.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
-    CreateShortCut "$SMPROGRAMS\燧岚工作台\TermDeck.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
+    CreateShortCut "$SMPROGRAMS\燧岚工作台\TermWork.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
     CreateShortCut "$SMPROGRAMS\燧岚工作台\卸载.lnk" "$INSTDIR\Uninstall.exe"
 
     WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "DisplayName" "${PRODUCT_NAME}"
@@ -199,7 +199,7 @@ Section "Uninstall"
 
     Delete "$DESKTOP\燧岚工作台.lnk"
     Delete "$SMPROGRAMS\燧岚工作台\燧岚工作台.lnk"
-    Delete "$SMPROGRAMS\燧岚工作台\TermDeck.lnk"
+    Delete "$SMPROGRAMS\燧岚工作台\TermWork.lnk"
     Delete "$SMPROGRAMS\燧岚工作台\卸载.lnk"
     RMDir "$SMPROGRAMS\燧岚工作台"
 
@@ -218,7 +218,7 @@ Section "Uninstall"
     DeleteRegKey HKCU "${PRODUCT_UNINST_KEY}"
 
     MessageBox MB_YESNO|MB_ICONQUESTION \
-        "是否同时删除用户配置与数据？$\r$\n$\r$\n包括 文档\FNSoftware\TermDeck（工作空间列表、会话与缓存）。$\r$\n选择「否」将保留这些数据，重新安装后可继续使用。" \
+        "是否同时删除用户配置与数据？$\r$\n$\r$\n包括 文档\FNSoftware\TermWork（工作空间列表、会话与缓存）。$\r$\n选择「否」将保留这些数据，重新安装后可继续使用。" \
         /SD IDNO IDNO +2
-    RMDir /r "$DOCUMENTS\FNSoftware\TermDeck"
+    RMDir /r "$DOCUMENTS\FNSoftware\TermWork"
 SectionEnd

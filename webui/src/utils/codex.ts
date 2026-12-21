@@ -30,7 +30,7 @@ export function hasExplicitCodexSessionArgs(command: string): boolean {
  * - 从旧会话恢复且无 id：`codex resume --last`（接该目录最近一次会话）
  * - 新终端：直接启动 `codex`，真实 id 由 hooks 上报后记录
  * - hooks 已安装且命令里还没有信任绕过参数时追加 `--dangerously-bypass-hook-trust`，
- *   让 Codex 执行 TermDeck 写入 ~/.codex/hooks.json 的状态上报 hooks
+ *   让 Codex 执行 TermWork 写入 ~/.codex/hooks.json 的状态上报 hooks
  * 非 Codex 命令返回 null；已显式带会话参数时只补信任绕过参数，不改写会话参数。
  */
 export function prepareCodexCommand(

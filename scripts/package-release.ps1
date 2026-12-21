@@ -3,10 +3,10 @@
 #   .\scripts\package-release.ps1
 #   .\scripts\package-release.ps1 -OutputDir .\publish\release -NsisDir D:\App\Package\NSIS3.11
 # Output layout (default OutputDir = publish\release):
-#   TermDeck-<ver>-win-x64.zip
-#   TermDeck-<ver>-win-x64.zip.sha256
-#   TermDeck-<ver>-win-x64-setup.exe
-#   TermDeck-<ver>-win-x64-setup.exe.sha256
+#   TermWork-<ver>-win-x64.zip
+#   TermWork-<ver>-win-x64.zip.sha256
+#   TermWork-<ver>-win-x64-setup.exe
+#   TermWork-<ver>-win-x64-setup.exe.sha256
 
 param(
     [ValidateSet('Debug', 'Release')]
@@ -23,7 +23,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$project = Join-Path $root 'TermDeck\TermDeck.csproj'
+$project = Join-Path $root 'TermWork\TermWork.csproj'
 $versionPath = Join-Path $root 'VERSION'
 
 if (-not (Test-Path $versionPath)) {
@@ -137,7 +137,7 @@ if (-not $SkipInstaller) {
         -Destination (Join-Path $installerStage 'NOTICE') -Force
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE') `
         -Destination (Join-Path $installerStage 'LICENSE') -Force
-    Copy-Item -LiteralPath (Join-Path $root 'TermDeck\Resources\icon.ico') `
+    Copy-Item -LiteralPath (Join-Path $root 'TermWork\Resources\icon.ico') `
         -Destination (Join-Path $installerStage 'icon.ico') -Force
 
     $installerOutput = Join-Path $installerStage 'installer-output.exe'

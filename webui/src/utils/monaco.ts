@@ -20,7 +20,7 @@ let themeDefined = false
 export function ensureMonacoTheme() {
   if (themeDefined) return
   themeDefined = true
-  monaco.editor.defineTheme('termdeck-dark', {
+  monaco.editor.defineTheme('termwork-dark', {
     base: 'vs-dark',
     inherit: true,
     rules: [],
@@ -43,7 +43,7 @@ export function ensureMonacoTheme() {
       'diffEditor.removedLineBackground': '#ff00001a',
     },
   })
-  monaco.editor.defineTheme('termdeck-light', {
+  monaco.editor.defineTheme('termwork-light', {
     base: 'vs',
     inherit: true,
     rules: [],
@@ -70,7 +70,7 @@ export function ensureMonacoTheme() {
 
 export function applyMonacoTheme(theme: 'dark' | 'light') {
   ensureMonacoTheme()
-  monaco.editor.setTheme(theme === 'light' ? 'termdeck-light' : 'termdeck-dark')
+  monaco.editor.setTheme(theme === 'light' ? 'termwork-light' : 'termwork-dark')
 }
 
 export { monaco }

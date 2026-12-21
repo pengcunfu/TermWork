@@ -1,5 +1,0 @@
-<Solution>
-  <Project Path="TermDeck.Core/TermDeck.Core.csproj" />
-  <Project Path="TermDeck.Tests/TermDeck.Tests.csproj" />
-  <Project Path="TermDeck/TermDeck.csproj" />
-</Solution>
