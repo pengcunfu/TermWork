@@ -178,9 +178,29 @@ Section /o "创建桌面快捷方式" SecDesktop
     CreateShortCut "$DESKTOP\燧岚工作台.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
 SectionEnd
 
+; 资源管理器右键菜单：文件夹、文件夹空白处（当前目录）与磁盘根目录。
+; 按当前用户写入 HKCU\Software\Classes，无需管理员权限；卸载时清理。
+Section "添加右键菜单（在燧岚工作台打开）" SecContextMenu
+    SetShellVarContext current
+    SetRegView 64
+
+    WriteRegStr HKCU "Software\Classes\Directory\shell\TermWork" "" "在燧岚工作台打开"
+    WriteRegStr HKCU "Software\Classes\Directory\shell\TermWork" "Icon" "$INSTDIR\${APP_EXE},0"
+    WriteRegStr HKCU "Software\Classes\Directory\shell\TermWork\command" "" '"$INSTDIR\${APP_EXE}" --open "%1"'
+
+    WriteRegStr HKCU "Software\Classes\Directory\Background\shell\TermWork" "" "在燧岚工作台打开"
+    WriteRegStr HKCU "Software\Classes\Directory\Background\shell\TermWork" "Icon" "$INSTDIR\${APP_EXE},0"
+    WriteRegStr HKCU "Software\Classes\Directory\Background\shell\TermWork\command" "" '"$INSTDIR\${APP_EXE}" --open "%V"'
+
+    WriteRegStr HKCU "Software\Classes\Drive\shell\TermWork" "" "在燧岚工作台打开"
+    WriteRegStr HKCU "Software\Classes\Drive\shell\TermWork" "Icon" "$INSTDIR\${APP_EXE},0"
+    WriteRegStr HKCU "Software\Classes\Drive\shell\TermWork\command" "" '"$INSTDIR\${APP_EXE}" --open "%1"'
+SectionEnd
+
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
     !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "${PRODUCT_NAME} 主程序与卸载程序。"
     !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "在桌面上创建 ${PRODUCT_NAME} 快捷方式。"
+    !insertmacro MUI_DESCRIPTION_TEXT ${SecContextMenu} "在文件夹、文件夹空白处与磁盘的右键菜单中添加「在燧岚工作台打开」。"
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ---------------------------------------------------------------------------
@@ -216,6 +236,11 @@ Section "Uninstall"
     RMDir "$INSTDIR"
 
     DeleteRegKey HKCU "${PRODUCT_UNINST_KEY}"
+
+    ; 清理右键菜单
+    DeleteRegKey HKCU "Software\Classes\Directory\shell\TermWork"
+    DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\TermWork"
+    DeleteRegKey HKCU "Software\Classes\Drive\shell\TermWork"
 
     MessageBox MB_YESNO|MB_ICONQUESTION \
         "是否同时删除用户配置与数据？$\r$\n$\r$\n包括 文档\FNSoftware\TermWork（工作空间列表、会话与缓存）。$\r$\n选择「否」将保留这些数据，重新安装后可继续使用。" \

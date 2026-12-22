@@ -244,6 +244,7 @@ internal sealed class WebShellBridge : IDisposable
                     claudeHooksSettings = ClaudeHookSetup.UserHooksInstalled ? null : ClaudeHookSetup.SettingsPath,
                     codexHooksInstalled = CodexHookSetup.UserHooksInstalled,
                     devMode = WebShellWindow.IsDevMode,
+                    startupPath = method == "app.ready" ? _window.ConsumePendingOpenPath() : null,
                 };
                 if (method == "app.ready")
                     _ready.TrySetResult(true);
@@ -328,6 +329,17 @@ internal sealed class WebShellBridge : IDisposable
                 string? name = GetString(parameters, "name");
                 string? parentId = GetString(parameters, "parentId");
                 Workspace workspace = CoreServices.Workspaces.Add(path, name, parentId);
+                CoreServices.Watchers.Watch(workspace.Id, workspace.Path);
+                return workspace;
+            }
+
+            case "workspace.openPath":
+            {
+                string rawPath = GetString(parameters, "path") ?? "";
+                string normalized = StartupArguments.NormalizeDirectory(rawPath)
+                    ?? throw new InvalidOperationException("目录不存在：" + rawPath);
+                Workspace workspace = CoreServices.Workspaces.FindByPath(normalized)
+                    ?? CoreServices.Workspaces.Add(normalized);
                 CoreServices.Watchers.Watch(workspace.Id, workspace.Path);
                 return workspace;
             }

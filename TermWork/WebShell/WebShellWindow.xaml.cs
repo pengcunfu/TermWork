@@ -248,6 +248,29 @@ public partial class WebShellWindow : Window
             _bridge?.PostEvent("window.notificationClicked", new { sessionId = _lastNotifySessionId });
     }
 
+    /// <summary>启动时由 --open 传入、等待前端就绪后打开的目录。</summary>
+    public string? PendingOpenPath { get; set; }
+
+    /// <summary>取出并清空启动目录（前端 app.ready 时消费一次）。</summary>
+    public string? ConsumePendingOpenPath()
+    {
+        string? path = PendingOpenPath;
+        PendingOpenPath = null;
+        return path;
+    }
+
+    /// <summary>已运行实例收到「在燧岚工作台打开」请求：激活窗口并通知前端切换工作空间。</summary>
+    public void RequestOpenWorkspace(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+        ActivateFromNotification();
+        if (_bridge is { IsReady: true })
+            _bridge.PostEvent("workspace.openRequested", new { path });
+        else
+            PendingOpenPath = path;
+    }
+
     private void ActivateFromNotification()
     {
         IntPtr handle = new WindowInteropHelper(this).Handle;

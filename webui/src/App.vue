@@ -139,6 +139,27 @@ let disposeWindowResize: (() => void) | null = null
 let closePromptOpen = false
 let runningTasksTimer: number | undefined
 let pathStatusTimer: number | undefined
+/** 前端尚未完成初始化时收到的打开目录请求，就绪后再处理。 */
+const pendingOpenPaths: string[] = []
+
+/** 打开指定目录为工作空间并切换过去（右键菜单「在燧岚工作台打开」）。 */
+async function openPathInWorkspace(path: string) {
+  if (!ready.value) {
+    pendingOpenPaths.push(path)
+    return
+  }
+  try {
+    const ws = await rpc.invoke('workspace.openPath', { path })
+    await workspaces.reload()
+    workspaces.pathExists[ws.id] = true
+    terminals.ensure(ws.id)
+    const wasActive = workspaces.activeId === ws.id
+    if (!wasActive) workspaces.setActive(ws.id)
+    if (wasActive) await activateWorkspace(ws.id)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : String(error))
+  }
+}
 
 async function onCloseRequested(payload: { runningCount: number }) {
   if (closePromptOpen) return
@@ -225,6 +246,9 @@ onMounted(async () => {
   rpc.on('window.notificationClicked', ({ sessionId }) => {
     if (sessionId) void jumpToSession(sessionId)
   })
+  rpc.on('workspace.openRequested', ({ path }) => {
+    if (path) void openPathInWorkspace(path)
+  })
   // 宿主接管的外部文件拖放：按视口坐标定位终端窗格，悬停高亮并在释放时插入真实路径
   rpc.on('terminal.externalDragOver', ({ x, y }) => {
     terminals.externalDragPaneId = terminalPaneAt(x, y)
@@ -293,7 +317,13 @@ onMounted(async () => {
       workspaces.activeId = savedActive
     }
     ready.value = true
-    if (workspaces.activeId) await activateWorkspace(workspaces.activeId)
+    const startupPath = app.info?.startupPath
+    if (startupPath) await openPathInWorkspace(startupPath)
+    else if (workspaces.activeId) await activateWorkspace(workspaces.activeId)
+    while (pendingOpenPaths.length > 0) {
+      const path = pendingOpenPaths.shift()!
+      if (path !== startupPath) await openPathInWorkspace(path)
+    }
 
     watch(
       [() => terminals.byWorkspace, () => files.byWorkspace, () => layout.$state, () => workspaces.activeId],

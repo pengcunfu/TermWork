@@ -3,26 +3,54 @@ using System.Windows;
 using System.Windows.Threading;
 using TermWork.Core;
 using TermWork.Core.Services;
+using TermWork.Host.Infrastructure;
 using TermWork.Host.WebShell;
 
 namespace TermWork.Host;
 
 public partial class App : Application
 {
+    private readonly string? _initialOpenPath;
+    private OpenRequestServer? _openServer;
+
+    public App() : this(null)
+    {
+    }
+
+    public App(string? initialOpenPath)
+    {
+        _initialOpenPath = initialOpenPath;
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         CoreServices.Initialize();
         DispatcherUnhandledException += OnUnhandledException;
 
-        var window = new WebShellWindow();
+        var window = new WebShellWindow { PendingOpenPath = _initialOpenPath };
         MainWindow = window;
         window.Show();
+
+        _openServer = new OpenRequestServer(OpenRequestPipe.PipeName, path =>
+        {
+            if (Dispatcher.HasShutdownStarted)
+                return;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (MainWindow is WebShellWindow target)
+                    target.RequestOpenWorkspace(path);
+            }));
+        });
+        _openServer.Start();
+
         _ = window.InitializeAsync();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _openServer?.Dispose();
+        _openServer = null;
         CoreServices.Shutdown();
         base.OnExit(e);
     }

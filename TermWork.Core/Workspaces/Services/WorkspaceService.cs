@@ -168,6 +168,20 @@ public sealed class WorkspaceService
         }
     }
 
+    /// <summary>按目录路径查找已登记的工作空间（忽略父子归属与大小写），找不到返回 null。</summary>
+    public Workspace? FindByPath(string path)
+    {
+        string full = NormalizePath(path);
+        if (string.IsNullOrWhiteSpace(full))
+            return null;
+        lock (_gate)
+        {
+            Workspace? existing = _items.FirstOrDefault(
+                w => string.Equals(NormalizePath(w.Path), full, StringComparison.OrdinalIgnoreCase));
+            return existing is null ? null : Clone(existing);
+        }
+    }
+
     public Workspace Update(Workspace updated)
     {
         lock (_gate)
@@ -458,7 +472,12 @@ public sealed class WorkspaceService
             return "";
         try
         {
-            return Path.GetFullPath(trimmed).TrimEnd('\\', '/');
+            string full = Path.GetFullPath(trimmed);
+            // 盘符 / UNC 根目录（如 C:\）保留末尾分隔符，避免 TrimEnd 后变成 "C:" 指向当前目录。
+            string? root = Path.GetPathRoot(full);
+            if (!string.IsNullOrEmpty(root) && string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
+                return root;
+            return full.TrimEnd('\\', '/');
         }
         catch
         {

@@ -337,6 +337,8 @@ export interface AppInfo {
   codexHooksInstalled?: boolean
   /** 开发模式：Debug 构建（make run）或加载前端 dev server 时为 true，界面显示开发标识。 */
   devMode?: boolean
+  /** 命令行 --open 传入、等待打开的目录（仅 app.ready 返回一次）。 */
+  startupPath?: string
 }
 
 export interface Api {
@@ -358,6 +360,7 @@ export interface Api {
   'workspace.pathStatus': { params?: undefined; result: { paths: Record<string, boolean> } }
   'workspace.pickFolder': { params?: { title?: string }; result: { path?: string } }
   'workspace.add': { params: { path: string; name?: string; parentId?: string | null }; result: Workspace }
+  'workspace.openPath': { params: { path: string }; result: Workspace }
   'workspace.addTemp': { params?: { parentId?: string | null }; result: Workspace }
   'workspace.update': {
     params: { id: string; name?: string; path?: string; color?: string; icon?: string; shellId?: string; startupCommand?: string }
@@ -693,4 +696,6 @@ export interface EventMap {
   'window.stateChanged': { state: string; maximized: boolean }
   'window.closeRequested': { runningCount: number }
   'window.notificationClicked': { sessionId?: string }
+  /** 已运行的实例收到资源管理器右键菜单「在燧岚工作台打开」请求。 */
+  'workspace.openRequested': { path: string }
 }
