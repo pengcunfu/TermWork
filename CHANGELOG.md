@@ -2,6 +2,12 @@
 
 本文件记录 TermWork（燧岚工作台）的用户可见变更。格式参考 Keep a Changelog；版本号与根目录 `VERSION`、`TermWork/TermWork.csproj` 保持一致（`make verify` 校验）。每次程序更新都必须在此记录本次实际变更。
 
+## [1.2.3] - 2026-12-22
+
+### 新增
+
+- 运行 Claude Code 或 Codex 的终端标签使用不同背景色区分：Claude Code 为紫色系、Codex 为绿色系，深色与浅色主题分别适配，方便与普通命令终端标签区分
+
 ## [1.2.2] - 2026-12-22
 
 ### 新增

@@ -187,6 +187,48 @@ export function codexStateOfNode(node: PaneNode | undefined): ClaudeState | unde
   return nodeState((leaf) => leaf.codexState, node)
 }
 
+export type AgentKind = 'claude' | 'codex'
+
+/** 单个窗格对应的 AI 助手类型：启动命令是 claude / codex，或 hooks 已上报过对应会话。 */
+function leafAgentKind(leaf: PaneLeaf): AgentKind | undefined {
+  if (isClaudeCommand(leaf.command)) return 'claude'
+  if (isCodexCommand(leaf.command)) return 'codex'
+  if (leaf.claudeSessionId || leaf.claudeState) return 'claude'
+  if (leaf.codexSessionId || leaf.codexState) return 'codex'
+  return undefined
+}
+
+function leafAgentRank(leaf: PaneLeaf): number {
+  const state = leaf.codexState ?? leaf.claudeState
+  if (state === 'attention') return 3
+  if (state === 'running') return 2
+  if (state === 'done') return 1
+  return 0
+}
+
+/**
+ * 汇总一个节点（标签 / 工作空间）正在运行的 AI 助手类型。
+ * 分屏里同时存在 Claude 与 Codex 时取状态更活跃、更新时间更晚的那个。
+ */
+export function agentKindOfNode(node: PaneNode | undefined): AgentKind | undefined {
+  if (!node) return undefined
+  let result: AgentKind | undefined
+  let bestRank = -1
+  let bestTime = -1
+  walkLeaves(node, (leaf) => {
+    const kind = leafAgentKind(leaf)
+    if (!kind) return
+    const rank = leafAgentRank(leaf)
+    const time = (kind === 'claude' ? leaf.claudeUpdatedAt : leaf.codexUpdatedAt) ?? 0
+    if (rank > bestRank || (rank === bestRank && time >= bestTime)) {
+      result = kind
+      bestRank = rank
+      bestTime = time
+    }
+  })
+  return result
+}
+
 function serializeNode(node: PaneNode): SerializedNode {
   if (node.type === 'leaf') {
     return {

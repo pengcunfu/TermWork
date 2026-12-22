@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import {
+  agentKindOfNode,
   claudeStateOfNode,
   codexStateOfNode,
   useTerminalsStore,
@@ -95,6 +96,16 @@ function tabDotClass(tab: TerminalTab) {
   const state = tabClaudeState(tab)
   if (state) return `claude-${state}`
   return tab.root.type === 'leaf' && tab.root.status === 'running' ? 'running' : ''
+}
+
+/** 标签是否运行 AI 助手：用于给标签加不同的背景色，区分普通命令终端。 */
+function tabAgentKind(tab: TerminalTab) {
+  return agentKindOfNode(tab.root)
+}
+
+function tabAgentClass(tab: TerminalTab) {
+  const kind = tabAgentKind(tab)
+  return kind ? `agent-${kind}` : ''
 }
 
 function newTab(shellId?: string) {
@@ -261,7 +272,11 @@ watch(
           :key="tab.id"
           class="tab"
           :data-tab-id="tab.id"
-          :class="[{ active: tab.id === activeTab?.id, dragging: dragTabId === tab.id }, tabDropClass(tab.id)]"
+          :class="[
+            { active: tab.id === activeTab?.id, dragging: dragTabId === tab.id },
+            tabDropClass(tab.id),
+            tabAgentClass(tab),
+          ]"
           :title="tabClaudeLabel(tab) ? `${tab.title} · ${tabClaudeLabel(tab)}` : tab.title"
           draggable="true"
           @click="selectTab(tab.id)"
@@ -403,6 +418,43 @@ watch(
 .tab.active {
   background: var(--bg-editor);
   color: var(--text);
+}
+/* AI 助手标签背景色：Claude Code 紫色，Codex 绿色，与普通终端标签区分 */
+.tab.agent-claude {
+  background: rgba(163, 113, 247, 0.12);
+}
+.tab.agent-claude:hover {
+  background: rgba(163, 113, 247, 0.2);
+}
+.tab.agent-claude.active {
+  background: rgba(163, 113, 247, 0.24);
+}
+.tab.agent-codex {
+  background: rgba(115, 201, 145, 0.1);
+}
+.tab.agent-codex:hover {
+  background: rgba(115, 201, 145, 0.18);
+}
+.tab.agent-codex.active {
+  background: rgba(115, 201, 145, 0.22);
+}
+html[data-theme='light'] .tab.agent-claude {
+  background: rgba(91, 33, 182, 0.08);
+}
+html[data-theme='light'] .tab.agent-claude:hover {
+  background: rgba(91, 33, 182, 0.14);
+}
+html[data-theme='light'] .tab.agent-claude.active {
+  background: rgba(91, 33, 182, 0.18);
+}
+html[data-theme='light'] .tab.agent-codex {
+  background: rgba(20, 108, 46, 0.08);
+}
+html[data-theme='light'] .tab.agent-codex:hover {
+  background: rgba(20, 108, 46, 0.14);
+}
+html[data-theme='light'] .tab.agent-codex.active {
+  background: rgba(20, 108, 46, 0.18);
 }
 .tab-dot {
   width: 6px;
