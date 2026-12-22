@@ -44,11 +44,11 @@ const showEditor = computed(() => {
 })
 
 async function activateWorkspace(id: string) {
-  if (!workspaces.workspaces.some((w) => w.id === id)) return
+  const ws = workspaces.workspaces.find((w) => w.id === id)
+  if (!ws || ws.isCategory) return
   terminals.mountWorkspace(id)
   const tstate = terminals.ensure(id)
   if (tstate.tabs.length === 0 && !tstate.started) {
-    const ws = workspaces.workspaces.find((w) => w.id === id)
     terminals.createTab(id, {
       shellId: ws?.shellId,
       command: ws?.startupCommand || undefined,
@@ -313,7 +313,7 @@ onMounted(async () => {
       terminals.ensure(ws.id)
     }
     const savedActive = session?.activeWorkspaceId
-    if (savedActive && workspaces.workspaces.some((w) => w.id === savedActive)) {
+    if (savedActive && workspaces.workspaces.some((w) => w.id === savedActive && !w.isCategory)) {
       workspaces.activeId = savedActive
     }
     ready.value = true

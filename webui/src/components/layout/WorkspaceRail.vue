@@ -104,7 +104,9 @@ const displayRows = computed<TreeRow[]>(() => {
       if (visited.has(ws.id)) continue
       visited.add(ws.id)
       const hasChildren = (map.get(ws.id)?.length ?? 0) > 0
-      const collapsed = withTree && hasChildren && isCollapsed(ws.id)
+      // 列表布局下所有父节点可折叠；图标布局下只有分类可折叠（分类没有工作目录，点击只展开/收起）
+      const collapsible = hasChildren && (withTree || !!ws.isCategory)
+      const collapsed = collapsible && isCollapsed(ws.id)
       rows.push({ ws, depth: withTree ? depth : 0, hasChildren, collapsed })
       if (collapsed) markVisited(ws.id)
       else visit(ws.id, depth + 1)
@@ -156,10 +158,13 @@ const iconEditor = reactive({
   /** 本次对话框内新导入、尚未保存的图片图标引用，取消或替换时需清理。 */
   pendingImage: '',
 })
+const iconEditorWs = computed(() =>
+  workspaces.workspaces.find((w) => w.id === iconEditor.workspaceId),
+)
 const drag = reactive({
   id: '',
   targetId: '',
-  pos: '' as '' | 'before' | 'after' | 'end',
+  pos: '' as '' | 'before' | 'after' | 'inside' | 'end',
 })
 let suppressClick = false
 
@@ -174,6 +179,11 @@ const hoverCardRef = ref<HTMLElement | null>(null)
 let hoverTimer: number | null = null
 
 const hoverWs = computed(() => workspaces.workspaces.find((w) => w.id === hover.workspaceId))
+const hoverChildCount = computed(() =>
+  hoverWs.value
+    ? workspaces.workspaces.filter((w) => w.parentId === hoverWs.value!.id).length
+    : 0,
+)
 const hoverParent = computed(() =>
   hoverWs.value?.parentId
     ? workspaces.workspaces.find((w) => w.id === hoverWs.value!.parentId)
@@ -256,6 +266,8 @@ function hideHover() {
 }
 
 function ensureGitInfo(wsId: string) {
+  const ws = workspaces.workspaces.find((w) => w.id === wsId)
+  if (!ws || ws.isCategory) return
   const state = git.byWorkspace[wsId]
   if (!state || (!state.status && !state.loading)) {
     void git.refresh(wsId)
@@ -353,6 +365,10 @@ function codexLabel(wsId: string): string {
 
 function wsTitle(ws: Workspace): string {
   const status = [claudeLabel(ws.id), codexLabel(ws.id)].filter(Boolean).join(' · ')
+  if (ws.isCategory) {
+    const count = workspaces.workspaces.filter((w) => w.parentId === ws.id).length
+    return `${ws.name}\n分类 · ${count} 个工作空间${status ? `\n${status}` : ''}`
+  }
   const missing = workspaces.pathExists[ws.id] === false ? '\n工作目录不存在' : ''
   return `${ws.name}\n${ws.path}${status ? `\n${status}` : ''}${missing}`
 }function onDragStart(event: DragEvent, ws: Workspace) {
@@ -379,9 +395,15 @@ function onDragOver(event: DragEvent, ws: Workspace) {
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  const before = event.clientY < rect.top + rect.height / 2
   drag.targetId = ws.id
-  drag.pos = before ? 'before' : 'after'
+  if (ws.isCategory) {
+    // 分类：上下边缘调整同级顺序，中间区域移入分类
+    const ratio = (event.clientY - rect.top) / Math.max(1, rect.height)
+    drag.pos = ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside'
+  } else {
+    const before = event.clientY < rect.top + rect.height / 2
+    drag.pos = before ? 'before' : 'after'
+  }
 }
 
 function onListDragOver(event: DragEvent) {
@@ -411,15 +433,20 @@ async function onDrop(event: DragEvent) {
   if (targetId) {
     const target = workspaces.workspaces.find((w) => w.id === targetId)
     if (!target) return
-    parentId = target.parentId || null
-    if (pos === 'before') {
-      beforeId = target.id
+    if (pos === 'inside' && target.isCategory) {
+      parentId = target.id
+      beforeId = null
     } else {
-      const siblings = workspaces.workspaces
-        .filter((w) => (w.parentId || '') === (parentId || ''))
-        .sort((a, b) => a.order - b.order)
-      const index = siblings.findIndex((w) => w.id === target.id)
-      beforeId = index >= 0 ? siblings[index + 1]?.id ?? null : null
+      parentId = target.parentId || null
+      if (pos === 'before') {
+        beforeId = target.id
+      } else {
+        const siblings = workspaces.workspaces
+          .filter((w) => (w.parentId || '') === (parentId || ''))
+          .sort((a, b) => a.order - b.order)
+        const index = siblings.findIndex((w) => w.id === target.id)
+        beforeId = index >= 0 ? siblings[index + 1]?.id ?? null : null
+      }
     }
   }
 
@@ -453,9 +480,40 @@ function onDragEnd() {
   }, 0)
 }
 
-function onItemClick(id: string) {
+function onItemClick(ws: Workspace) {
   if (suppressClick) return
-  workspaces.setActive(id)
+  if (ws.isCategory) {
+    toggleCollapse(ws.id)
+    return
+  }
+  workspaces.setActive(ws.id)
+}
+
+async function addCategory(parentId?: string | null) {
+  let name = ''
+  try {
+    const result = await ElMessageBox.prompt('分类名称（只用于归拢项目，不需要目录）', parentId ? '新建子分类' : '新建分类', {
+      confirmButtonText: '创建',
+      cancelButtonText: '取消',
+      inputValidator: (value) => (value && value.trim() ? true : '名称不能为空'),
+    })
+    name = result.value.trim()
+  } catch {
+    return
+  }
+  try {
+    await workspaces.addCategory(name, parentId ?? null)
+    if (parentId) setCollapsed(parentId, false)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : String(error))
+  }
+}
+
+async function addSubCategory() {
+  const parent = menuWs.value
+  closeMenu()
+  if (!parent) return
+  await addCategory(parent.id)
 }
 
 async function addWorkspace() {
@@ -530,7 +588,7 @@ function openIconEditor() {
   iconScan.truncated = false
   iconScan.error = ''
   iconScan.selectedPath = ''
-  void scanWorkspaceIcons(ws.id)
+  if (!ws.isCategory) void scanWorkspaceIcons(ws.id)
 }
 
 async function scanWorkspaceIcons(workspaceId: string) {
@@ -646,7 +704,7 @@ async function startRename() {
   closeMenu()
   if (!ws) return
   try {
-    const result = await ElMessageBox.prompt('工作空间名称', '重命名', {
+    const result = await ElMessageBox.prompt(ws.isCategory ? '分类名称' : '工作空间名称', ws.isCategory ? '重命名分类' : '重命名', {
       inputValue: ws.name,
       confirmButtonText: '保存',
       cancelButtonText: '取消',
@@ -661,7 +719,7 @@ async function startRename() {
 async function openWorkspaceInExplorer() {
   const ws = workspaces.workspaces.find((w) => w.id === menu.workspaceId)
   closeMenu()
-  if (!ws) return
+  if (!ws || ws.isCategory) return
   try {
     await rpc.invoke('system.openExternal', { target: ws.path })
   } catch (error) {
@@ -672,7 +730,7 @@ async function openWorkspaceInExplorer() {
 async function copyWorkspacePath() {
   const ws = workspaces.workspaces.find((w) => w.id === menu.workspaceId)
   closeMenu()
-  if (!ws) return
+  if (!ws || ws.isCategory) return
   try {
     await navigator.clipboard.writeText(ws.path)
     ElMessage.success('已复制工作空间路径')
@@ -684,7 +742,7 @@ async function copyWorkspacePath() {
 async function changeWorkspacePath() {
   const ws = workspaces.workspaces.find((w) => w.id === menu.workspaceId)
   closeMenu()
-  if (!ws) return
+  if (!ws || ws.isCategory) return
   let next = ''
   try {
     const result = await ElMessageBox.prompt(
@@ -721,19 +779,28 @@ async function removeWorkspace() {
   if (!ws) return
   const descendantCount = workspaces.descendantIds(ws.id).length
   let message: string
-  if (ws.temporary) {
+  let title: string
+  if (ws.isCategory) {
+    title = '移除分类'
+    message =
+      descendantCount > 0
+        ? `移除分类「${ws.name}」及其下 ${descendantCount} 个工作空间？不会删除磁盘上的文件，但会关闭这些工作空间的所有终端。`
+        : `移除分类「${ws.name}」？`
+  } else if (ws.temporary) {
+    title = '移除临时工作区'
     message =
       descendantCount > 0
         ? `移除临时工作区「${ws.name}」及其 ${descendantCount} 个子工作区？数据目录中的临时文件夹会被删除，并关闭这些工作空间的所有终端。`
         : `移除临时工作区「${ws.name}」？数据目录中的临时文件夹会被删除，并关闭该工作空间的所有终端。`
   } else {
+    title = '移除工作空间'
     message =
       descendantCount > 0
         ? `移除工作空间「${ws.name}」及其 ${descendantCount} 个子工作区？不会删除磁盘上的文件，但会关闭这些工作空间的所有终端。`
         : `移除工作空间「${ws.name}」？不会删除磁盘上的文件，但会关闭该工作空间的所有终端。`
   }
   try {
-    await ElMessageBox.confirm(message, ws.temporary ? '移除临时工作区' : '移除工作空间', {
+    await ElMessageBox.confirm(message, title, {
       confirmButtonText: '移除',
       cancelButtonText: '取消',
       type: 'warning',
@@ -793,11 +860,12 @@ onBeforeUnmount(() => {
               (!drag.targetId &&
                 drag.pos === 'end' &&
                 index === displayRows.length - 1)),
+          'drop-inside': drag.id && drag.targetId === row.ws.id && drag.pos === 'inside',
         }"
         :style="listMode ? { paddingLeft: 7 + row.depth * 13 + 'px' } : undefined"
         :aria-label="wsTitle(row.ws)"
         draggable="true"
-        @click="onItemClick(row.ws.id)"
+        @click="onItemClick(row.ws)"
         @contextmenu.prevent="openMenu($event, row.ws)"
         @mouseenter="onItemMouseEnter($event, row.ws)"
         @mouseleave="onItemMouseLeave"
@@ -865,7 +933,7 @@ onBeforeUnmount(() => {
           <template v-else-if="terminals.workspaceCodexState(row.ws.id) === 'done'">✓</template>
         </span>
         <span
-          v-if="workspaces.pathExists[row.ws.id] === false"
+          v-if="!row.ws.isCategory && workspaces.pathExists[row.ws.id] === false"
           class="ws-missing-dot"
           title="工作目录不存在"
           aria-label="工作目录不存在"
@@ -896,6 +964,18 @@ onBeforeUnmount(() => {
           <path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
         </svg>
       </button>
+      <button class="add-btn" title="新建分类（只用于分组，不需要目录）" @click="addCategory()">
+        <svg width="16" height="16" viewBox="0 0 16 16">
+          <path
+            d="M2 4.2c0-.66.54-1.2 1.2-1.2h2.9l1.3 1.5h4.4c.66 0 1.2.54 1.2 1.2v5.6c0 .66-.54 1.2-1.2 1.2H3.2c-.66 0-1.2-.54-1.2-1.2V4.2Z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linejoin="round"
+          />
+          <path d="M8 6.6v3.6M6.2 8.4h3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+        </svg>
+      </button>
       <button class="add-btn temp-btn" title="新建临时工作区（保存在数据目录）" @click="addTempWorkspace">
         <svg width="16" height="16" viewBox="0 0 16 16">
           <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.4" />
@@ -913,13 +993,18 @@ onBeforeUnmount(() => {
 
     <div v-if="menu.visible" class="ctx-menu" :style="{ left: menu.x + 'px', top: menu.y + 'px' }" @mousedown.stop>
       <button @click="openIconEditor">设置图标</button>
-      <button @click="startRename">重命名</button>
-      <button @click="openWorkspaceInExplorer">在资源管理器中打开</button>
-      <button @click="copyWorkspacePath">复制路径</button>
-      <button @click="changeWorkspacePath">修改路径</button>
+      <button @click="startRename">{{ menuWs?.isCategory ? '重命名分类' : '重命名' }}</button>
+      <template v-if="!menuWs?.isCategory">
+        <button @click="openWorkspaceInExplorer">在资源管理器中打开</button>
+        <button @click="copyWorkspacePath">复制路径</button>
+        <button @click="changeWorkspacePath">修改路径</button>
+      </template>
       <button @click="addSubWorkspace">添加子工作区</button>
-      <button v-if="menuWs?.parentId" @click="moveToRoot">移出父工作区</button>
-      <button class="danger" @click="removeWorkspace">移除工作空间</button>
+      <button @click="addSubCategory">添加子分类</button>
+      <button v-if="menuWs?.parentId" @click="moveToRoot">移出父级</button>
+      <button class="danger" @click="removeWorkspace">
+        {{ menuWs?.isCategory ? '移除分类' : '移除工作空间' }}
+      </button>
     </div>
 
     <el-dialog
@@ -961,7 +1046,10 @@ onBeforeUnmount(() => {
 
         <div class="editor-label">工作空间图标</div>
         <div class="icon-scan-box">
-          <div v-if="iconScan.loading" class="icon-scan-state">正在扫描工作空间图标…</div>
+          <div v-if="iconEditorWs?.isCategory" class="icon-scan-state">
+            分类没有工作目录，可点击下方「选择图片…」设置图标
+          </div>
+          <div v-else-if="iconScan.loading" class="icon-scan-state">正在扫描工作空间图标…</div>
           <div v-else-if="iconScan.error" class="icon-scan-state error">{{ iconScan.error }}</div>
           <div v-else-if="!iconScan.icons.length" class="icon-scan-state">
             工作空间下没有找到 png、jpg、ico、svg 图标
@@ -1058,14 +1146,20 @@ onBeforeUnmount(() => {
               <span class="ellipsis">{{ hoverWs.name }}</span>
               <span v-if="hoverWs.id === workspaces.activeId" class="ws-hover-active-tag">当前</span>
             </div>
-            <div class="ws-hover-path">{{ hoverWs.path }}</div>
+            <div class="ws-hover-path">
+              {{
+                hoverWs.isCategory
+                  ? `分类 · ${hoverChildCount} 个工作空间`
+                  : hoverWs.path
+              }}
+            </div>
           </div>
         </div>
 
         <div class="ws-hover-divider" />
 
         <div class="ws-hover-rows">
-          <div class="ws-hover-row">
+          <div v-if="!hoverWs.isCategory" class="ws-hover-row">
             <span class="ws-hover-key">Git</span>
             <span class="ws-hover-val ws-hover-git">
               <span class="ws-hover-branch" :class="{ muted: gitHoverSummary().tone === 'muted' }">
@@ -1187,6 +1281,10 @@ onBeforeUnmount(() => {
 }
 .ws-item.drop-after::after {
   bottom: 1px;
+}
+.ws-item.drop-inside {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .avatar {
   width: 30px;

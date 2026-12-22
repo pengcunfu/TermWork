@@ -401,7 +401,7 @@ public partial class WebShellWindow : Window
         try
         {
             var workspace = TermWork.Core.Services.CoreServices.Workspaces.Get(workspaceId);
-            if (workspace is null)
+            if (workspace is null || workspace.IsCategory)
                 return null;
             return TermWork.Core.Files.Services.WorkspaceFileService.ResolvePath(workspace.Path, relativePath);
         }
@@ -417,7 +417,7 @@ public partial class WebShellWindow : Window
         try
         {
             var workspace = TermWork.Core.Services.CoreServices.Workspaces.Get(workspaceId);
-            if (workspace is null)
+            if (workspace is null || workspace.IsCategory)
                 return null;
             string? workspacePath = string.Equals(source, "project", StringComparison.OrdinalIgnoreCase)
                 ? workspace.Path

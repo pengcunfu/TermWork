@@ -59,7 +59,10 @@ internal sealed class WebShellBridge : IDisposable
         _codexEvents = new CodexEventWatcher();
         _codexEvents.StatusChanged += OnCodexStatus;
         foreach (Workspace workspace in CoreServices.Workspaces.List())
-            CoreServices.Watchers.Watch(workspace.Id, workspace.Path);
+        {
+            if (!workspace.IsCategory)
+                CoreServices.Watchers.Watch(workspace.Id, workspace.Path);
+        }
     }
 
     public Task Ready => _ready.Task;
@@ -297,7 +300,10 @@ internal sealed class WebShellBridge : IDisposable
             {
                 var paths = new Dictionary<string, bool>(StringComparer.Ordinal);
                 foreach (Workspace workspace in CoreServices.Workspaces.List())
-                    paths[workspace.Id] = Directory.Exists(workspace.Path);
+                {
+                    if (!workspace.IsCategory)
+                        paths[workspace.Id] = Directory.Exists(workspace.Path);
+                }
                 return new { paths };
             }
 
@@ -344,6 +350,13 @@ internal sealed class WebShellBridge : IDisposable
                 return workspace;
             }
 
+            case "workspace.addCategory":
+            {
+                string name = GetString(parameters, "name") ?? "";
+                string? parentId = GetString(parameters, "parentId");
+                return CoreServices.Workspaces.AddCategory(name, parentId);
+            }
+
             case "workspace.addTemp":
             {
                 Workspace workspace = CoreServices.Workspaces.AddTemporary(GetString(parameters, "parentId"));
@@ -367,7 +380,7 @@ internal sealed class WebShellBridge : IDisposable
                     ?? throw new InvalidOperationException("工作空间不存在");
                 if (Has(parameters, "name"))
                     workspace.Name = GetString(parameters, "name") ?? workspace.Name;
-                bool pathChanged = Has(parameters, "path");
+                bool pathChanged = !workspace.IsCategory && Has(parameters, "path");
                 if (pathChanged)
                     workspace.Path = GetString(parameters, "path") ?? workspace.Path;
                 if (Has(parameters, "color"))
@@ -464,6 +477,8 @@ internal sealed class WebShellBridge : IDisposable
                 string workspaceId = GetString(parameters, "workspaceId") ?? "";
                 Workspace workspace = CoreServices.Workspaces.Get(workspaceId)
                     ?? throw new InvalidOperationException("工作空间不存在");
+                if (workspace.IsCategory)
+                    throw new InvalidOperationException("分类没有工作目录，不能打开终端");
                 string? shellId = GetString(parameters, "shellId") ?? workspace.ShellId;
                 short cols = (short)Math.Clamp(GetInt(parameters, "cols", 80), 2, 500);
                 short rows = (short)Math.Clamp(GetInt(parameters, "rows", 24), 1, 300);
@@ -1364,6 +1379,8 @@ internal sealed class WebShellBridge : IDisposable
         string workspaceId = GetString(parameters, "workspaceId") ?? "";
         Workspace workspace = CoreServices.Workspaces.Get(workspaceId)
             ?? throw new InvalidOperationException("工作空间不存在");
+        if (workspace.IsCategory)
+            throw new InvalidOperationException("分类没有工作目录");
         return (workspace.Path, workspace);
     }
 
@@ -1373,7 +1390,8 @@ internal sealed class WebShellBridge : IDisposable
         string? workspaceId = GetString(parameters, "workspaceId");
         if (string.IsNullOrWhiteSpace(workspaceId))
             return null;
-        return CoreServices.Workspaces.Get(workspaceId)?.Path;
+        Workspace? workspace = CoreServices.Workspaces.Get(workspaceId);
+        return workspace is null || workspace.IsCategory ? null : workspace.Path;
     }
 
     private static string RequireRepoRoot(JsonElement? parameters)
@@ -1393,6 +1411,8 @@ internal sealed class WebShellBridge : IDisposable
         // 只允许操作已登记工作空间自身或包含工作空间的上级目录（工作空间可能是仓库子目录）
         bool allowed = CoreServices.Workspaces.List().Any(ws =>
         {
+            if (ws.IsCategory || string.IsNullOrWhiteSpace(ws.Path))
+                return false;
             string wsPath = Path.GetFullPath(ws.Path).TrimEnd('\\', '/');
             return string.Equals(wsPath, full, StringComparison.OrdinalIgnoreCase)
                 || wsPath.StartsWith(full + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)

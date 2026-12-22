@@ -469,6 +469,78 @@ public class WorkspaceServiceTests
     }
 
     [Fact]
+    public void AddCategory_GroupsProjectsWithoutPath_AndPersists()
+    {
+        using var tmp = new TempDir();
+        string store = Path.Combine(tmp.Path, "workspaces.json");
+        string workbenchDir = Path.Combine(tmp.Path, "TermWork");
+        string toolboxDir = Path.Combine(tmp.Path, "Toolbox");
+        Directory.CreateDirectory(workbenchDir);
+        Directory.CreateDirectory(toolboxDir);
+
+        var service = new WorkspaceService(store);
+        var category = service.AddCategory("燧岚软件");
+        Assert.True(category.IsCategory);
+        Assert.Equal("", category.Path);
+        Assert.False(category.Temporary);
+
+        var workbench = service.Add(workbenchDir, "燧岚工作台", category.Id);
+        var toolbox = service.Add(toolboxDir, "燧岚工具箱", category.Id);
+        Assert.Equal(category.Id, workbench.ParentId);
+        Assert.Equal(category.Id, toolbox.ParentId);
+
+        // 分类可嵌套分类，子分类同样可以挂项目
+        var sub = service.AddCategory("子分类", category.Id);
+        Assert.Equal(category.Id, sub.ParentId);
+        Assert.Equal(category.Id, service.Get(workbench.Id)!.ParentId);
+
+        // 分类不接受路径更新，也不会被按路径查找命中
+        category.Path = workbenchDir;
+        var updated = service.Update(category);
+        Assert.Equal("", updated.Path);
+        Assert.Equal(workbench.Id, service.FindByPath(workbenchDir)!.Id);
+
+        // 持久化保留分类标记与层级
+        var reloaded = new WorkspaceService(store);
+        var reloadedCategory = reloaded.Get(category.Id)!;
+        Assert.True(reloadedCategory.IsCategory);
+        Assert.Equal("", reloadedCategory.Path);
+        Assert.Equal(category.Id, reloaded.Get(workbench.Id)!.ParentId);
+        Assert.Equal(category.Id, reloaded.Get(sub.Id)!.ParentId);
+
+        // 把项目移入/移出分类
+        var moved = reloaded.Move(toolbox.Id, sub.Id, null);
+        Assert.Equal(sub.Id, moved.First(w => w.Id == toolbox.Id).ParentId);
+        var promoted = reloaded.Move(workbench.Id, null, null);
+        Assert.Null(promoted.First(w => w.Id == workbench.Id).ParentId);
+
+        // 移除分类级联移除其下所有节点，普通目录不被删除
+        var removed = reloaded.Remove(category.Id);
+        Assert.Contains(removed, w => w.Id == sub.Id);
+        Assert.Contains(removed, w => w.Id == toolbox.Id);
+        Assert.Equal(workbench.Id, Assert.Single(reloaded.List()).Id);
+        Assert.True(Directory.Exists(workbenchDir));
+    }
+
+    [Fact]
+    public void Load_KeepsCategoryWithoutPath_ButDropsPathlessProjects()
+    {
+        using var tmp = new TempDir();
+        string store = Path.Combine(tmp.Path, "workspaces.json");
+        File.WriteAllText(store, """
+        [
+          {"id":"cat","name":"分类","path":"","isCategory":true,"order":0},
+          {"id":"bad","name":"无路径项目","path":"","order":1},
+          {"id":"cat2","name":"旧分类","path":"C:/ignored","isCategory":true,"order":2}
+        ]
+        """);
+        var list = new WorkspaceService(store).List();
+        Assert.Equal(["cat", "cat2"], list.Select(w => w.Id).ToArray());
+        Assert.All(list, w => Assert.True(w.IsCategory));
+        Assert.All(list, w => Assert.Equal("", w.Path));
+    }
+
+    [Fact]
     public void Remove_CascadesToDescendants()
     {
         using var tmp = new TempDir();

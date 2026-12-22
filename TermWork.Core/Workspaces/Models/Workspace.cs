@@ -10,6 +10,8 @@ public sealed class Workspace
     public string Path { get; set; } = "";
     /// <summary>父工作空间 Id；顶级工作空间为 null。</summary>
     public string? ParentId { get; set; }
+    /// <summary>是否为分类：纯分组节点，没有实际工作目录（Path 为空），只用于归拢下级工作空间。</summary>
+    public bool IsCategory { get; set; }
     public string? Color { get; set; }
     public string? Icon { get; set; }
     public string? ShellId { get; set; }

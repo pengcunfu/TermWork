@@ -67,7 +67,7 @@ export const useWorkspacesStore = defineStore('workspaces', {
   }),
   getters: {
     active(state): Workspace | undefined {
-      return state.workspaces.find((w) => w.id === state.activeId)
+      return state.workspaces.find((w) => w.id === state.activeId && !w.isCategory)
     },
     availableShells(state): ShellInfo[] {
       return state.shells.filter((s) => s.available)
@@ -79,8 +79,8 @@ export const useWorkspacesStore = defineStore('workspaces', {
       this.workspaces = res.workspaces
       this.shells = res.shells
       this.loaded = true
-      if (!this.workspaces.some((w) => w.id === this.activeId)) {
-        this.activeId = this.workspaces[0]?.id ?? ''
+      if (!this.workspaces.some((w) => w.id === this.activeId && !w.isCategory)) {
+        this.activeId = this.workspaces.find((w) => !w.isCategory)?.id ?? ''
       }
       await this.refreshPathStatus()
     },
@@ -127,6 +127,11 @@ export const useWorkspacesStore = defineStore('workspaces', {
         this.addingFromFolder = false
       }
     },
+    async addCategory(name: string, parentId?: string | null): Promise<Workspace> {
+      const ws = await rpc.invoke('workspace.addCategory', { name, parentId: parentId ?? null })
+      await this.reload()
+      return ws
+    },
     async addTemp(parentId?: string | null): Promise<Workspace> {
       const ws = await rpc.invoke('workspace.addTemp', { parentId: parentId ?? null })
       await this.reload()
@@ -154,7 +159,7 @@ export const useWorkspacesStore = defineStore('workspaces', {
       const removedIds = res.removedIds?.length ? res.removedIds : [id]
       for (const removedId of removedIds) delete this.pathExists[removedId]
       if (removedIds.includes(this.activeId)) {
-        this.activeId = this.workspaces[0]?.id ?? ''
+        this.activeId = this.workspaces.find((w) => !w.isCategory)?.id ?? ''
       }
       return removedIds
     },
@@ -176,8 +181,9 @@ export const useWorkspacesStore = defineStore('workspaces', {
     },
     setActive(id: string) {
       if (this.activeId === id) return
-      this.activeId = id
       const ws = this.workspaces.find((w) => w.id === id)
+      if (!ws || ws.isCategory) return
+      this.activeId = id
       if (ws) ws.lastOpenedAt = new Date().toISOString()
       void rpc.invoke('workspace.touch', { id }).catch(() => {})
     },

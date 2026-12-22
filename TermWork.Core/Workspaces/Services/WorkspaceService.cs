@@ -49,9 +49,14 @@ public sealed class WorkspaceService
                 return;
             var seenIds = new HashSet<string>(StringComparer.Ordinal);
             _items = loaded
-                .Where(w => !string.IsNullOrWhiteSpace(w.Id) && !string.IsNullOrWhiteSpace(w.Path))
+                .Where(w => !string.IsNullOrWhiteSpace(w.Id) && (w.IsCategory || !string.IsNullOrWhiteSpace(w.Path)))
                 .Where(w => seenIds.Add(w.Id))
                 .ToList();
+            foreach (Workspace item in _items)
+            {
+                if (item.IsCategory)
+                    item.Path = "";
+            }
             for (int i = 0; i < _items.Count; i++)
                 _items[i].Order = i;
             NormalizeTreeAndOrderLocked();
@@ -101,7 +106,8 @@ public sealed class WorkspaceService
         {
             string? parent = NormalizeParentLocked(parentId);
             Workspace? existing = _items.FirstOrDefault(
-                w => string.Equals(Path.GetFullPath(w.Path).TrimEnd('\\', '/'), full.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase));
+                w => !w.IsCategory
+                    && string.Equals(Path.GetFullPath(w.Path).TrimEnd('\\', '/'), full.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase));
             if (existing is not null)
             {
                 if (!string.Equals(existing.ParentId, parent, StringComparison.Ordinal))
@@ -126,6 +132,34 @@ public sealed class WorkspaceService
             NormalizeTreeAndOrderLocked();
             SaveLocked();
             return Clone(workspace);
+        }
+    }
+
+    /// <summary>新建分类：没有实际工作目录的分组节点，可挂在任意分类或工作空间下。</summary>
+    public Workspace AddCategory(string name, string? parentId = null)
+    {
+        string trimmed = (name ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+            throw new InvalidOperationException("分类名称不能为空");
+
+        lock (_gate)
+        {
+            string? parent = NormalizeParentLocked(parentId);
+            var category = new Workspace
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Name = trimmed,
+                Path = "",
+                ParentId = parent,
+                IsCategory = true,
+                Color = Palette[_items.Count % Palette.Length],
+                Icon = "📁",
+                Order = _items.Count,
+            };
+            _items.Add(category);
+            NormalizeTreeAndOrderLocked();
+            SaveLocked();
+            return Clone(category);
         }
     }
 
@@ -177,7 +211,7 @@ public sealed class WorkspaceService
         lock (_gate)
         {
             Workspace? existing = _items.FirstOrDefault(
-                w => string.Equals(NormalizePath(w.Path), full, StringComparison.OrdinalIgnoreCase));
+                w => !w.IsCategory && string.Equals(NormalizePath(w.Path), full, StringComparison.OrdinalIgnoreCase));
             return existing is null ? null : Clone(existing);
         }
     }
@@ -191,12 +225,12 @@ public sealed class WorkspaceService
             string? oldIcon = item.Icon;
             if (!string.IsNullOrWhiteSpace(updated.Name))
                 item.Name = updated.Name.Trim();
-            if (!string.IsNullOrWhiteSpace(updated.Path))
+            if (!item.IsCategory && !string.IsNullOrWhiteSpace(updated.Path))
             {
                 string full = NormalizePath(updated.Path);
                 if (string.IsNullOrWhiteSpace(full) || !Directory.Exists(full))
                     throw new InvalidOperationException("目录不存在：" + updated.Path);
-                Workspace? duplicate = _items.FirstOrDefault(w => w.Id != item.Id && string.Equals(
+                Workspace? duplicate = _items.FirstOrDefault(w => !w.IsCategory && w.Id != item.Id && string.Equals(
                     Path.GetFullPath(w.Path).TrimEnd('\\', '/'),
                     full,
                     StringComparison.OrdinalIgnoreCase));
@@ -491,6 +525,7 @@ public sealed class WorkspaceService
         Name = w.Name,
         Path = w.Path,
         ParentId = w.ParentId,
+        IsCategory = w.IsCategory,
         Color = w.Color,
         Icon = w.Icon,
         ShellId = w.ShellId,

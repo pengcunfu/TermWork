@@ -12,6 +12,8 @@ export interface Workspace {
   name: string
   path: string
   parentId?: string | null
+  /** 是否为分类：纯分组节点，没有实际工作目录 */
+  isCategory?: boolean
   color?: string
   icon?: string
   shellId?: string
@@ -361,6 +363,10 @@ export interface Api {
   'workspace.pickFolder': { params?: { title?: string }; result: { path?: string } }
   'workspace.add': { params: { path: string; name?: string; parentId?: string | null }; result: Workspace }
   'workspace.openPath': { params: { path: string }; result: Workspace }
+  'workspace.addCategory': {
+    params: { name: string; parentId?: string | null }
+    result: Workspace
+  }
   'workspace.addTemp': { params?: { parentId?: string | null }; result: Workspace }
   'workspace.update': {
     params: { id: string; name?: string; path?: string; color?: string; icon?: string; shellId?: string; startupCommand?: string }
