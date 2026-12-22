@@ -516,27 +516,6 @@ async function addSubCategory() {
   await addCategory(parent.id)
 }
 
-async function addWorkspace() {
-  try {
-    const ws = await workspaces.addFromFolder()
-    if (!ws) return
-    terminals.ensure(ws.id)
-    workspaces.setActive(ws.id)
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
-  }
-}
-
-async function addTempWorkspace() {
-  try {
-    const ws = await workspaces.addTemp()
-    terminals.ensure(ws.id)
-    workspaces.setActive(ws.id)
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
-  }
-}
-
 async function addSubWorkspace() {
   const parent = menuWs.value
   closeMenu()
@@ -940,56 +919,6 @@ onBeforeUnmount(() => {
         ></span>
       </div>
     </div>
-    <div class="rail-actions">
-      <button
-        class="mode-btn"
-        :title="listMode ? '切换为图标布局' : '切换为列表布局'"
-        @click="layout.toggleWorkspaceRailMode()"
-      >
-        <svg v-if="listMode" width="16" height="16" viewBox="0 0 16 16">
-          <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
-          <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" />
-          <rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" />
-          <rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor" />
-        </svg>
-        <svg v-else width="16" height="16" viewBox="0 0 16 16">
-          <rect x="2" y="3" width="3" height="3" rx="1" fill="currentColor" />
-          <rect x="7" y="3.5" width="7" height="2" rx="1" fill="currentColor" />
-          <rect x="2" y="9" width="3" height="3" rx="1" fill="currentColor" />
-          <rect x="7" y="9.5" width="7" height="2" rx="1" fill="currentColor" />
-        </svg>
-      </button>
-      <button class="add-btn" title="添加项目文件夹" @click="addWorkspace">
-        <svg width="16" height="16" viewBox="0 0 16 16">
-          <path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-        </svg>
-      </button>
-      <button class="add-btn" title="新建分类（只用于分组，不需要目录）" @click="addCategory()">
-        <svg width="16" height="16" viewBox="0 0 16 16">
-          <path
-            d="M2 4.2c0-.66.54-1.2 1.2-1.2h2.9l1.3 1.5h4.4c.66 0 1.2.54 1.2 1.2v5.6c0 .66-.54 1.2-1.2 1.2H3.2c-.66 0-1.2-.54-1.2-1.2V4.2Z"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.3"
-            stroke-linejoin="round"
-          />
-          <path d="M8 6.6v3.6M6.2 8.4h3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
-        </svg>
-      </button>
-      <button class="add-btn temp-btn" title="新建临时工作区（保存在数据目录）" @click="addTempWorkspace">
-        <svg width="16" height="16" viewBox="0 0 16 16">
-          <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.4" />
-          <path
-            d="M8 4.8V8l2.3 1.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </button>
-    </div>
 
     <div v-if="menu.visible" class="ctx-menu" :style="{ left: menu.x + 'px', top: menu.y + 'px' }" @mousedown.stop>
       <button @click="openIconEditor">设置图标</button>
@@ -1380,51 +1309,6 @@ onBeforeUnmount(() => {
     opacity: 0.45;
   }
 }
-.add-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  border: 1px dashed var(--border-strong);
-  background: transparent;
-  color: var(--text-dim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.add-btn:hover {
-  color: var(--accent-hover);
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.rail-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
-  flex-shrink: 0;
-}
-.mode-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  border: none;
-  background: transparent;
-  color: var(--text-dim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.mode-btn:hover {
-  color: var(--text);
-  background: var(--bg-hover);
-}
-
 /* 列表布局：16px 小图标 + 项目名称 */
 .rail.list .rail-list {
   display: flex;

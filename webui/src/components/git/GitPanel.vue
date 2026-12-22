@@ -2988,13 +2988,21 @@ onBeforeUnmount(() => {
 }
 .git-empty-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 8px 10px;
   margin-top: 4px;
+}
+.git-empty-actions .link-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .primary-btn {
   height: 28px;
   padding: 0 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
   border: none;
   border-radius: 6px;
   background: var(--btn-primary);

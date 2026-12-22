@@ -527,7 +527,18 @@ public partial class WebShellWindow : Window
         core.NavigationStarting += OnNavigationStarting;
         core.NewWindowRequested += OnNewWindowRequested;
         core.ProcessFailed += OnProcessFailed;
+        core.PermissionRequested += OnPermissionRequested;
         core.DownloadStarting += (_, e) => e.Cancel = true;
+    }
+
+    private void OnPermissionRequested(object? sender, CoreWebView2PermissionRequestedEventArgs e)
+    {
+        // 界面自身的剪贴板读取（终端粘贴）由宿主直接放行，避免弹出浏览器权限提示框。
+        if (e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead && IsTrustedOrigin(e.Uri))
+        {
+            e.State = CoreWebView2PermissionState.Allow;
+            e.Handled = true;
+        }
     }
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)

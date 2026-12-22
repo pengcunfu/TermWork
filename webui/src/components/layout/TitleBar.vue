@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { rpc } from '@/bridge/rpc'
 import { useAppStore } from '@/stores/app'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useTerminalsStore } from '@/stores/terminals'
+import { useLayoutStore } from '@/stores/layout'
 import BrandLogo from '@/components/common/BrandLogo.vue'
 
 const emit = defineEmits<{ 'open-settings': []; 'open-terminals': [] }>()
@@ -11,19 +13,61 @@ const emit = defineEmits<{ 'open-settings': []; 'open-terminals': [] }>()
 const app = useAppStore()
 const workspaces = useWorkspacesStore()
 const terminals = useTerminalsStore()
+const layout = useLayoutStore()
 const active = computed(() => workspaces.active)
 const runningCount = computed(() => terminals.runningCount)
+const listMode = computed(() => layout.workspaceRailMode === 'list')
+
+async function addCategory() {
+  let name = ''
+  try {
+    const result = await ElMessageBox.prompt('分类名称（只用于归拢项目，不需要目录）', '新建分类', {
+      confirmButtonText: '创建',
+      cancelButtonText: '取消',
+      inputValidator: (value) => (value && value.trim() ? true : '名称不能为空'),
+    })
+    name = result.value.trim()
+  } catch {
+    return
+  }
+  try {
+    await workspaces.addCategory(name, null)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : String(error))
+  }
+}
+
+async function addWorkspace() {
+  try {
+    const ws = await workspaces.addFromFolder()
+    if (!ws) return
+    terminals.ensure(ws.id)
+    workspaces.setActive(ws.id)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : String(error))
+  }
+}
+
+async function addTempWorkspace() {
+  try {
+    const ws = await workspaces.addTemp()
+    terminals.ensure(ws.id)
+    workspaces.setActive(ws.id)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : String(error))
+  }
+}
 
 function onMouseDown(event: MouseEvent) {
   if (event.button !== 0) return
   const target = event.target as HTMLElement
-  if (target.closest('.win-buttons')) return
+  if (target.closest('.win-buttons') || target.closest('.title-actions')) return
   void rpc.invoke('window.drag').catch(() => {})
 }
 
 function onDoubleClick(event: MouseEvent) {
   const target = event.target as HTMLElement
-  if (target.closest('.win-buttons')) return
+  if (target.closest('.win-buttons') || target.closest('.title-actions')) return
   void app.toggleMaximize()
 }
 
@@ -49,6 +93,56 @@ function close() {
       <span class="ws-path ellipsis">{{ active.path }}</span>
     </div>
     <div class="spacer"></div>
+    <div class="title-actions">
+      <button
+        class="action-btn"
+        :title="listMode ? '切换为图标布局' : '切换为列表布局'"
+        @click="layout.toggleWorkspaceRailMode()"
+      >
+        <svg v-if="listMode" width="15" height="15" viewBox="0 0 16 16">
+          <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
+          <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" />
+          <rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" />
+          <rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor" />
+        </svg>
+        <svg v-else width="15" height="15" viewBox="0 0 16 16">
+          <rect x="2" y="3" width="3" height="3" rx="1" fill="currentColor" />
+          <rect x="7" y="3.5" width="7" height="2" rx="1" fill="currentColor" />
+          <rect x="2" y="9" width="3" height="3" rx="1" fill="currentColor" />
+          <rect x="7" y="9.5" width="7" height="2" rx="1" fill="currentColor" />
+        </svg>
+      </button>
+      <button class="action-btn" title="添加项目文件夹" @click="addWorkspace">
+        <svg width="15" height="15" viewBox="0 0 16 16">
+          <path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+      </button>
+      <button class="action-btn" title="新建分类（只用于分组，不需要目录）" @click="addCategory">
+        <svg width="15" height="15" viewBox="0 0 16 16">
+          <path
+            d="M2 4.2c0-.66.54-1.2 1.2-1.2h2.9l1.3 1.5h4.4c.66 0 1.2.54 1.2 1.2v5.6c0 .66-.54 1.2-1.2 1.2H3.2c-.66 0-1.2-.54-1.2-1.2V4.2Z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linejoin="round"
+          />
+          <path d="M8 6.6v3.6M6.2 8.4h3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+        </svg>
+      </button>
+      <button class="action-btn" title="新建临时工作区（保存在数据目录）" @click="addTempWorkspace">
+        <svg width="15" height="15" viewBox="0 0 16 16">
+          <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.4" />
+          <path
+            d="M8 4.8V8l2.3 1.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+    </div>
     <div class="win-buttons">
       <button
         class="win-btn running-btn"
@@ -159,6 +253,30 @@ function close() {
 .spacer {
   flex: 1;
   height: 100%;
+}
+.title-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+.action-btn {
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--titlebar-text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.action-btn:hover {
+  background: rgba(128, 128, 128, 0.25);
+  color: var(--titlebar-text);
 }
 .win-buttons {
   display: flex;
