@@ -8,6 +8,7 @@ import { insertPaneText, useTerminalsStore } from '@/stores/terminals'
 import { useFilesStore } from '@/stores/files'
 import { useLayoutStore } from '@/stores/layout'
 import { useGitStore } from '@/stores/git'
+import { useUpdateStore } from '@/stores/update'
 import { loadSession, saveSessionNow, scheduleSessionSave } from '@/utils/session'
 import { applyDocumentTheme } from '@/utils/theme'
 import { applyMonacoTheme } from '@/utils/monaco'
@@ -30,6 +31,7 @@ const terminals = useTerminalsStore()
 const files = useFilesStore()
 const layout = useLayoutStore()
 const git = useGitStore()
+const update = useUpdateStore()
 
 const ready = ref(false)
 const settingsOpen = ref(false)
@@ -229,6 +231,7 @@ function terminalPaneAt(x: number, y: number): string {
 onMounted(async () => {
   terminals.bindEvents()
   files.bindEvents()
+  update.bindEvents()
   void terminals.refreshRunningTasks()
   runningTasksTimer = window.setInterval(() => {
     void terminals.refreshRunningTasks()
@@ -284,6 +287,16 @@ onMounted(async () => {
 
   try {
     await app.init()
+    const notice = app.info?.notice
+    if (notice) {
+      if (notice.kind === 'updated') {
+        ElMessage.success(`已更新到 v${notice.to || app.info?.version || ''}`)
+      } else if (notice.kind === 'rollback') {
+        ElMessage.warning(`新版本启动失败，已自动回滚到 v${notice.to || notice.from || '上一版本'}`)
+      } else {
+        ElMessage.success('已回滚到上一版本')
+      }
+    }
     await workspaces.load()
     const session = await loadSession()
     if (session?.layout) {
@@ -331,6 +344,8 @@ onMounted(async () => {
       { deep: true },
     )
     saveWatcherReady = true
+    // 启动后静默检查更新，不阻塞界面
+    void update.autoCheckOnStartup()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : String(error))
   }

@@ -11,6 +11,7 @@ using TermWork.Core.Git.Models;
 using TermWork.Core.Services;
 using TermWork.Core.Terminal.Models;
 using TermWork.Core.Terminal.Services;
+using TermWork.Core.Updates;
 using TermWork.Core.Workspaces.Models;
 using TermWork.Core.Workspaces.Services;
 using Microsoft.Web.WebView2.Core;
@@ -39,6 +40,9 @@ internal sealed class WebShellBridge : IDisposable
     private readonly SynchronizationContext? _uiContext;
     private readonly ClaudeEventWatcher _claudeEvents;
     private readonly CodexEventWatcher _codexEvents;
+    private readonly UpdateService _updates = new();
+    private UpdateInfo? _availableUpdate;
+    private string? _stagedUpdatePath;
     private bool _disposed;
     private bool _folderPickerOpen;
     private bool _iconPickerOpen;
@@ -238,20 +242,86 @@ internal sealed class WebShellBridge : IDisposable
             case "app.ready":
             case "app.info":
             {
+                StartupNotice? notice = _window.StartupNotice;
                 var info = new
                 {
                     name = "燧岚工作台",
-                    version = typeof(WebShellBridge).Assembly.GetName().Version?.ToString(3) ?? "0.1.0",
+                    version = VersionInfo.Current,
                     dataDir = AppPaths.UserDataDirectory,
                     shells = ShellCatalog.GetShells(),
                     claudeHooksSettings = ClaudeHookSetup.UserHooksInstalled ? null : ClaudeHookSetup.SettingsPath,
                     codexHooksInstalled = CodexHookSetup.UserHooksInstalled,
                     devMode = WebShellWindow.IsDevMode,
                     startupPath = method == "app.ready" ? _window.ConsumePendingOpenPath() : null,
+                    notice = notice is null ? null : new { kind = notice.Kind, from = notice.From, to = notice.To },
                 };
                 if (method == "app.ready")
+                {
+                    // 更新器看门狗：新版本前端就绪后写 .update_ok 就绪标记
+                    if (string.Equals(notice?.Kind, "updated", StringComparison.Ordinal))
+                        Updater.MarkReady();
                     _ready.TrySetResult(true);
+                }
                 return info;
+            }
+
+            case "update.check":
+            {
+                UpdateInfo? update = await _updates.CheckForUpdatesAsync();
+                _availableUpdate = update;
+                if (update is null)
+                    _stagedUpdatePath = null;
+                return new
+                {
+                    currentVersion = _updates.CurrentVersion,
+                    hasUpdate = update is not null,
+                    version = update?.Version,
+                    downloadUrl = update?.DownloadUrl,
+                    sha256 = update?.Sha256,
+                    notes = update?.Notes,
+                    canRollback = Updater.HasBackup(),
+                };
+            }
+
+            case "update.download":
+            {
+                UpdateInfo update = _availableUpdate
+                    ?? throw new InvalidOperationException("请先检查更新");
+                string? expected = GetString(parameters, "version");
+                if (!string.IsNullOrWhiteSpace(expected)
+                    && !string.Equals(expected, update.Version, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException("更新信息已变化，请重新检查更新");
+                }
+
+                var progress = new Progress<UpdateProgress>(p =>
+                    PostEvent("update.progress", new { percent = p.Percent, received = p.Received, total = p.Total }));
+                string path = await _updates.DownloadAsync(update, progress);
+                _stagedUpdatePath = path;
+                return new { path, version = update.Version };
+            }
+
+            case "update.apply":
+            {
+                if (_availableUpdate is null
+                    || string.IsNullOrEmpty(_stagedUpdatePath)
+                    || !File.Exists(_stagedUpdatePath))
+                {
+                    throw new InvalidOperationException("尚未下载更新包，请先下载更新");
+                }
+
+                UpdateService.StartApply(_stagedUpdatePath, _availableUpdate.Version, _updates.CurrentVersion);
+                _ = _window.Dispatcher.BeginInvoke(new Action(() => _window.CloseWindow(force: true)));
+                return new { ok = true };
+            }
+
+            case "update.rollback":
+            {
+                if (!Updater.HasBackup())
+                    throw new InvalidOperationException("没有可回滚的上一版本备份");
+                UpdateService.StartRollback();
+                _ = _window.Dispatcher.BeginInvoke(new Action(() => _window.CloseWindow(force: true)));
+                return new { ok = true };
             }
 
             case "window.minimize":
@@ -607,6 +677,14 @@ internal sealed class WebShellBridge : IDisposable
                 string sourcePath = GetString(parameters, "sourcePath") ?? "";
                 string destPath = GetString(parameters, "destPath") ?? "";
                 return new { path = CoreServices.Files.Copy(root, sourcePath, destPath) };
+            }
+
+            case "files.move":
+            {
+                (string root, _) = RequireWorkspace(parameters);
+                string sourcePath = GetString(parameters, "sourcePath") ?? "";
+                string destPath = GetString(parameters, "destPath") ?? "";
+                return new { path = CoreServices.Files.Move(root, sourcePath, destPath) };
             }
 
             case "files.openExternal":

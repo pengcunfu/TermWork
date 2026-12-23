@@ -6,6 +6,7 @@ import { useAppStore } from '@/stores/app'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useTerminalsStore } from '@/stores/terminals'
 import { useLayoutStore } from '@/stores/layout'
+import { useUpdateStore } from '@/stores/update'
 import BrandLogo from '@/components/common/BrandLogo.vue'
 
 const emit = defineEmits<{ 'open-settings': []; 'open-terminals': [] }>()
@@ -14,6 +15,7 @@ const app = useAppStore()
 const workspaces = useWorkspacesStore()
 const terminals = useTerminalsStore()
 const layout = useLayoutStore()
+const update = useUpdateStore()
 const active = computed(() => workspaces.active)
 const runningCount = computed(() => terminals.runningCount)
 const listMode = computed(() => layout.workspaceRailMode === 'list')
@@ -111,6 +113,24 @@ function close() {
           <rect x="2" y="9" width="3" height="3" rx="1" fill="currentColor" />
           <rect x="7" y="9.5" width="7" height="2" rx="1" fill="currentColor" />
         </svg>
+      </button>
+      <button
+        v-if="update.hasUpdate"
+        class="action-btn update-btn"
+        :title="`发现新版本 v${update.info?.version}，点击查看更新`"
+        @click="emit('open-settings')"
+      >
+        <svg width="15" height="15" viewBox="0 0 16 16">
+          <path
+            d="M8 2.5v7.2M5.2 7l2.8 2.8L10.8 7M3 12.5h10"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="update-dot"></span>
       </button>
       <button class="action-btn" title="添加项目文件夹" @click="addWorkspace">
         <svg width="15" height="15" viewBox="0 0 16 16">
@@ -277,6 +297,22 @@ function close() {
 .action-btn:hover {
   background: rgba(128, 128, 128, 0.25);
   color: var(--titlebar-text);
+}
+.update-btn {
+  position: relative;
+  color: #3fb950;
+}
+.update-btn:hover {
+  color: #56d364;
+}
+.update-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3fb950;
 }
 .win-buttons {
   display: flex;

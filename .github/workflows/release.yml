@@ -172,6 +172,8 @@ jobs:
           $expected = @(
             "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip",
             "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip.sha256",
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.exe",
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.exe.sha256",
             "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe",
             "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe.sha256"
           )
@@ -211,6 +213,22 @@ jobs:
           $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
           [System.IO.File]::WriteAllText((Join-Path $PWD 'RELEASE_NOTES.md'), ($notes -join "`n") + "`n", $utf8NoBom)
 
+          # 自更新清单：客户端从 releases/latest/download/latest.json 读取（无限流）。
+          $exeName = "TermWork-$version-${{ env.RUNTIME }}.exe"
+          $exePath = Join-Path 'artifacts/release' $exeName
+          if (-not (Test-Path $exePath)) { throw "缺少自更新 exe 产物: $exePath" }
+          $sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $exePath).Hash.ToLower()
+          $manifest = [ordered]@{
+            version = $version
+            url = "https://github.com/${{ github.repository }}/releases/download/v$version/$exeName"
+            sha256 = $sha256
+            notes = (($body -join "`n").Trim())
+          }
+          $manifestJson = $manifest | ConvertTo-Json -Depth 4
+          [System.IO.File]::WriteAllText(
+            (Join-Path $PWD 'artifacts/release/latest.json'), $manifestJson + "`n", $utf8NoBom)
+          Write-Host "OK: latest.json -> v$version ($sha256)"
+
       - name: Upload to GitHub Release (tag trigger)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -222,8 +240,11 @@ jobs:
           $assets = @(
             "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip",
             "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip.sha256",
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.exe",
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.exe.sha256",
             "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe",
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe.sha256"
+            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe.sha256",
+            "$releaseDir/latest.json"
           )
 
           $ghArgs = @('release', 'create', '${{ github.ref_name }}') + $assets + @(
@@ -242,4 +263,5 @@ jobs:
             artifacts/release/*.zip
             artifacts/release/*.exe
             artifacts/release/*.sha256
+            artifacts/release/latest.json
           retention-days: 30

@@ -5,6 +5,8 @@
 # Output layout (default OutputDir = publish\release):
 #   TermWork-<ver>-win-x64.zip
 #   TermWork-<ver>-win-x64.zip.sha256
+#   TermWork-<ver>-win-x64.exe            (standalone exe used by self-update)
+#   TermWork-<ver>-win-x64.exe.sha256
 #   TermWork-<ver>-win-x64-setup.exe
 #   TermWork-<ver>-win-x64-setup.exe.sha256
 
@@ -115,6 +117,12 @@ try {
 }
 $appHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $appZip).Hash.ToLower()
 "$appHash  $(Split-Path -Leaf $appZip)" | Set-Content -LiteralPath "$appZip.sha256" -Encoding ASCII
+
+Write-Host "== standalone exe (self-update asset) =="
+$appExe = Join-Path $OutputDir "$assemblyName-$semver-$Runtime.exe"
+Copy-Item -LiteralPath (Join-Path $appPublish "$assemblyName.exe") -Destination $appExe -Force
+$exeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $appExe).Hash.ToLower()
+"$exeHash  $(Split-Path -Leaf $appExe)" | Set-Content -LiteralPath "$appExe.sha256" -Encoding ASCII
 
 if (-not $SkipInstaller) {
     Write-Host "== 3/3 NSIS installer =="

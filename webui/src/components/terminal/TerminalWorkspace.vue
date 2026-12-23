@@ -13,6 +13,8 @@ import {
 import { useWorkspacesStore } from '@/stores/workspaces'
 import SplitTree from './SplitTree.vue'
 import ContextMenu from '@/components/common/ContextMenu.vue'
+import ClaudeIcon from '@/components/common/ClaudeIcon.vue'
+import CodexIcon from '@/components/common/CodexIcon.vue'
 
 const props = defineProps<{ workspaceId: string }>()
 
@@ -302,8 +304,12 @@ watch(
             <path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
           </svg>
         </button>
-        <button class="claude-btn" title="新建 Claude Code 终端" @click="newClaudeTab()">Claude</button>
-        <button class="codex-btn" title="新建 Codex 终端" @click="newCodexTab()">Codex</button>
+        <button class="claude-btn" title="新建 Claude Code 终端" aria-label="新建 Claude Code 终端" @click="newClaudeTab()">
+          <ClaudeIcon :size="14" />
+        </button>
+        <button class="codex-btn" title="新建 Codex 终端" aria-label="新建 Codex 终端" @click="newCodexTab()">
+          <CodexIcon :size="14" />
+        </button>
         <el-dropdown trigger="click" @command="(cmd: string) => newTab(cmd)">
           <button class="icon-btn" title="按 Shell 新建终端">
             <svg width="12" height="12" viewBox="0 0 12 12">
@@ -343,8 +349,8 @@ watch(
         <div class="empty-title">还没有终端</div>
         <div class="empty-actions">
           <button class="btn primary" @click="newTab()">新建终端（{{ shellName(workspaces.active?.shellId) }}）</button>
-          <button class="btn" @click="newClaudeTab()">启动 Claude Code</button>
-          <button class="btn" @click="newCodexTab()">启动 Codex</button>
+          <button class="btn" @click="newClaudeTab()"><ClaudeIcon :size="14" class="btn-icon" />启动 Claude Code</button>
+          <button class="btn" @click="newCodexTab()"><CodexIcon :size="14" class="btn-icon" />启动 Codex</button>
         </div>
         <div class="empty-tip">工作目录：{{ workspaces.active?.path }}</div>
       </div>
@@ -518,14 +524,16 @@ html[data-theme='light'] .tab.agent-codex.active {
   flex-shrink: 0;
 }
 .claude-btn {
+  width: 26px;
   height: 24px;
-  padding: 0 9px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 6px;
   border: 1px solid rgba(163, 113, 247, 0.45);
   background: rgba(163, 113, 247, 0.12);
   color: var(--purple);
-  font-size: 11.5px;
-  font-weight: 600;
   cursor: pointer;
   margin: 0 2px;
 }
@@ -541,14 +549,16 @@ html[data-theme='light'] .claude-btn:hover {
   background: rgba(91, 33, 182, 0.26);
 }
 .codex-btn {
+  width: 26px;
   height: 24px;
-  padding: 0 9px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 6px;
   border: 1px solid rgba(115, 201, 145, 0.45);
   background: rgba(115, 201, 145, 0.12);
   color: var(--green);
-  font-size: 11.5px;
-  font-weight: 600;
   cursor: pointer;
   margin: 0 2px;
 }
@@ -614,6 +624,12 @@ html[data-theme='light'] .tab-actions {
   padding: 7px 14px;
   font-size: 12.5px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn-icon {
+  flex-shrink: 0;
 }
 .btn:hover {
   background: var(--bg-hover);

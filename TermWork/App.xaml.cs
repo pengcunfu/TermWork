@@ -11,15 +11,17 @@ namespace TermWork.Host;
 public partial class App : Application
 {
     private readonly string? _initialOpenPath;
+    private readonly StartupNotice? _startupNotice;
     private OpenRequestServer? _openServer;
 
-    public App() : this(null)
+    public App() : this(null, null)
     {
     }
 
-    public App(string? initialOpenPath)
+    public App(string? initialOpenPath, StartupNotice? startupNotice = null)
     {
         _initialOpenPath = initialOpenPath;
+        _startupNotice = startupNotice;
     }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -28,7 +30,11 @@ public partial class App : Application
         CoreServices.Initialize();
         DispatcherUnhandledException += OnUnhandledException;
 
-        var window = new WebShellWindow { PendingOpenPath = _initialOpenPath };
+        var window = new WebShellWindow
+        {
+            PendingOpenPath = _initialOpenPath,
+            StartupNotice = _startupNotice,
+        };
         MainWindow = window;
         window.Show();
 

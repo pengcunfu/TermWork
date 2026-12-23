@@ -466,6 +466,26 @@ async function onDrop(event: DragEvent) {
   if (hasPathDrag(event)) {
     event.preventDefault()
     localDragOver.value = false
+    // 文件树多选拖拽：附带多个相对路径，转换为绝对路径后一次性插入
+    const treeRaw = event.dataTransfer?.getData('application/x-termwork-tree-paths')
+    if (treeRaw) {
+      try {
+        const relPaths = JSON.parse(treeRaw) as unknown
+        if (Array.isArray(relPaths) && relPaths.length > 0) {
+          const ws = workspaces.workspaces.find((w) => w.id === props.workspaceId)
+          const root = (ws?.path ?? '').replace(/[\\/]+$/, '')
+          const absPaths = relPaths
+            .filter((p): p is string => typeof p === 'string' && p.length > 0)
+            .map((p) => (root ? `${root}\\${p.replace(/\//g, '\\')}` : p))
+          if (absPaths.length > 0) {
+            insertPaths(absPaths)
+            return
+          }
+        }
+      } catch {
+        // 解析失败时回退到单路径
+      }
+    }
     const raw = event.dataTransfer?.getData('application/x-termwork-path')
     if (!raw) return
     try {

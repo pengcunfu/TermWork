@@ -214,6 +214,36 @@ public sealed class WorkspaceFileService
         throw new FileNotFoundException("源文件或文件夹不存在", sourceRelativePath);
     }
 
+    public string Move(string root, string sourceRelativePath, string destRelativePath)
+    {
+        string src = ResolvePath(root, sourceRelativePath);
+        if (IsRoot(root, src))
+            throw new InvalidOperationException("不能移动工作空间根目录");
+        string dst = ResolvePath(root, destRelativePath);
+        if (IsRoot(root, dst))
+            throw new InvalidOperationException("目标路径不能是工作空间根目录");
+        if (string.Equals(src, dst, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("源路径与目标路径相同");
+
+        bool isDir = Directory.Exists(src);
+        bool isFile = File.Exists(src);
+        if (!isDir && !isFile)
+            throw new FileNotFoundException("源文件或文件夹不存在", sourceRelativePath);
+        if (isDir && dst.StartsWith(src + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("不能移动到自身或其子目录");
+        if (File.Exists(dst) || Directory.Exists(dst))
+            throw new InvalidOperationException("目标位置已存在同名文件或文件夹");
+
+        string? parent = Path.GetDirectoryName(dst);
+        if (!string.IsNullOrEmpty(parent))
+            Directory.CreateDirectory(parent);
+        if (isDir)
+            Directory.Move(src, dst);
+        else
+            File.Move(src, dst);
+        return ToRelative(root, dst);
+    }
+
     private static string NormalizeRelative(string relativePath, string emptyMessage)
     {
         string rel = (relativePath ?? "").Replace('\\', '/');

@@ -28,7 +28,10 @@ interface Listing {
 const listings = reactive<Record<string, Listing>>({})
 const expanded = reactive<Record<string, boolean>>({})
 const rootLoading = ref(true)
-const draggingPath = ref('')
+const selectedPaths = ref<string[]>([])
+const anchorPath = ref('')
+const dragPaths = ref<string[]>([])
+const dropTarget = ref<{ rowPath: string; dir: string } | null>(null)
 const menu = ref<{ x: number; y: number; entry?: FileEntry } | null>(null)
 
 function ensureListing(path: string): Listing {
@@ -78,6 +81,30 @@ function openEntry(entry: FileEntry) {
   }
 }
 
+/** 文件树行点击：普通点击单选并打开；Ctrl 点击增减选中；Shift 点击按可见行区间多选。 */
+function onRowClick(event: MouseEvent, entry: FileEntry) {
+  if (event.shiftKey && anchorPath.value) {
+    const start = rows.value.findIndex((r) => r.entry.path === anchorPath.value)
+    const end = rows.value.findIndex((r) => r.entry.path === entry.path)
+    if (start >= 0 && end >= 0) {
+      const [from, to] = start <= end ? [start, end] : [end, start]
+      selectedPaths.value = rows.value.slice(from, to + 1).map((r) => r.entry.path)
+      return
+    }
+  }
+  if (event.ctrlKey || event.metaKey) {
+    const set = new Set(selectedPaths.value)
+    if (set.has(entry.path)) set.delete(entry.path)
+    else set.add(entry.path)
+    selectedPaths.value = [...set]
+    anchorPath.value = entry.path
+    return
+  }
+  selectedPaths.value = [entry.path]
+  anchorPath.value = entry.path
+  openEntry(entry)
+}
+
 const rows = ref<{ entry: FileEntry; depth: number }[]>([])
 
 function rebuildRows() {
@@ -92,6 +119,12 @@ function rebuildRows() {
   }
   walk('', 0)
   rows.value = out
+  // 行集合变化后清理已经不存在的选中项
+  const visible = new Set(out.map((r) => r.entry.path))
+  if (selectedPaths.value.some((p) => !visible.has(p))) {
+    selectedPaths.value = selectedPaths.value.filter((p) => visible.has(p))
+  }
+  if (anchorPath.value && !visible.has(anchorPath.value)) anchorPath.value = ''
 }
 
 // listings / expanded 变化后重建可见行
@@ -264,7 +297,16 @@ async function renameEntry(entry: FileEntry) {
 }
 
 async function deleteEntry(entry: FileEntry) {
-  const label = entry.isDir ? `文件夹「${entry.name}」及其中的所有内容` : `文件「${entry.name}」`
+  const paths = selectedPaths.value.includes(entry.path) && selectedPaths.value.length > 1
+    ? [...selectedPaths.value]
+    : [entry.path]
+  const entries = paths.map((p) => findEntry(p)).filter((e): e is FileEntry => !!e)
+  const label =
+    entries.length > 1
+      ? `选中的 ${entries.length} 个文件或文件夹`
+      : entry.isDir
+        ? `文件夹「${entry.name}」及其中的所有内容`
+        : `文件「${entry.name}」`
   try {
     await ElMessageBox.confirm(`确定删除${label}？此操作不可恢复。`, '删除', {
       confirmButtonText: '删除',
@@ -274,14 +316,61 @@ async function deleteEntry(entry: FileEntry) {
   } catch {
     return
   }
-  try {
-    await rpc.invoke('files.delete', { workspaceId: props.workspaceId, path: entry.path })
-    files.handlePathDeleted(props.workspaceId, entry.path)
-    if (entry.isDir) forgetSubtree(entry.path)
-    await loadDir(dirname(entry.path), true)
-  } catch (error) {
-    ElMessage.error(errMsg(error))
+  const dirs = new Set<string>()
+  for (const item of entries.length > 0 ? entries : [entry]) {
+    try {
+      await rpc.invoke('files.delete', { workspaceId: props.workspaceId, path: item.path })
+      files.handlePathDeleted(props.workspaceId, item.path)
+      if (item.isDir) forgetSubtree(item.path)
+      dirs.add(dirname(item.path))
+    } catch (error) {
+      ElMessage.error(errMsg(error))
+    }
   }
+  selectedPaths.value = selectedPaths.value.filter((p) => !paths.includes(p))
+  for (const dir of dirs) await loadDir(dir, true)
+}
+
+function findEntry(path: string): FileEntry | undefined {
+  return rows.value.find((r) => r.entry.path === path)?.entry
+}
+
+/** 目标目录是否与源的父目录相同（同目录拖放无需移动）。 */
+function sameParent(path: string, dir: string): boolean {
+  return dirname(path) === dir
+}
+
+/** 把若干选中项移动到目标目录；跳过目标自身、其后代以及已在目标目录中的项。 */
+async function moveInto(targetDir: string, paths: string[]) {
+  const affectedDirs = new Set<string>([targetDir])
+  let moved = 0
+  for (const path of paths) {
+    const entry = findEntry(path)
+    if (!entry) continue
+    if (entry.path === targetDir) continue
+    if (entry.isDir && (targetDir === entry.path || targetDir.startsWith(entry.path + '/'))) continue
+    if (sameParent(entry.path, targetDir)) continue
+    const dest = joinRel(targetDir, entry.name)
+    try {
+      const res = await rpc.invoke('files.move', {
+        workspaceId: props.workspaceId,
+        sourcePath: entry.path,
+        destPath: dest,
+      })
+      files.handlePathRenamed(props.workspaceId, entry.path, res.path)
+      if (entry.isDir) forgetSubtree(entry.path)
+      affectedDirs.add(dirname(entry.path))
+      moved++
+    } catch (error) {
+      ElMessage.error(errMsg(error))
+    }
+  }
+  if (moved === 0) return
+  selectedPaths.value = []
+  anchorPath.value = ''
+  if (targetDir) expanded[targetDir] = true
+  for (const dir of affectedDirs) await loadDir(dir, true)
+  if (targetDir) await loadDir(targetDir, true)
 }
 
 function copyEntry(entry: FileEntry) {
@@ -363,6 +452,8 @@ const menuItems = computed<ContextMenuItem[]>(() => {
     ]
   }
   const dir = targetDir(entry)
+  const multi = selectedPaths.value.includes(entry.path) && selectedPaths.value.length > 1
+  const selCount = selectedPaths.value.length
   return [
     { label: '新建文件', action: () => void createFile(dir) },
     { label: '新建文件夹', action: () => void createDir(dir) },
@@ -371,7 +462,7 @@ const menuItems = computed<ContextMenuItem[]>(() => {
     { label: '粘贴', disabled: !canPaste(dir), action: () => void pasteInto(dir) },
     { separator: true },
     { label: '重命名', action: () => void renameEntry(entry) },
-    { label: '删除', danger: true, action: () => void deleteEntry(entry) },
+    { label: multi ? `删除选中的 ${selCount} 项` : '删除', danger: true, action: () => void deleteEntry(entry) },
     { separator: true },
     { label: '复制相对路径', action: () => void copyText(entry.path, '已复制相对路径') },
     { label: '复制完整路径', action: () => void copyText(fullPath(entry.path), '已复制完整路径') },
@@ -385,16 +476,88 @@ const menuItems = computed<ContextMenuItem[]>(() => {
 
 function onDragStart(event: DragEvent, entry: FileEntry) {
   if (!event.dataTransfer) return
+  const paths = selectedPaths.value.includes(entry.path) ? [...selectedPaths.value] : [entry.path]
   const absPath = fullPath(entry.path)
+  // 保留单路径格式供终端插入路径使用；多选时附带全部相对路径供文件树内部移动使用
   const payload = JSON.stringify({ path: absPath, name: entry.name, isDir: entry.isDir })
   event.dataTransfer.setData('application/x-termwork-path', payload)
+  event.dataTransfer.setData('application/x-termwork-tree-paths', JSON.stringify(paths))
   event.dataTransfer.setData('text/plain', absPath)
-  event.dataTransfer.effectAllowed = 'copy'
-  draggingPath.value = entry.path
+  event.dataTransfer.effectAllowed = 'copyMove'
+  dragPaths.value = paths
 }
 
 function onDragEnd() {
-  draggingPath.value = ''
+  dragPaths.value = []
+  dropTarget.value = null
+}
+
+function hasTreeDrag(event: DragEvent): boolean {
+  const types = event.dataTransfer?.types
+  return !!types && Array.from(types).includes('application/x-termwork-tree-paths')
+}
+
+function onRowDragOver(event: DragEvent, entry: FileEntry) {
+  if (!hasTreeDrag(event)) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  const dir = entry.isDir ? entry.path : dirname(entry.path)
+  dropTarget.value = { rowPath: entry.path, dir }
+}
+
+function onRowDragLeave(event: DragEvent, entry: FileEntry) {
+  if (!dropTarget.value || dropTarget.value.rowPath !== entry.path) return
+  const related = event.relatedTarget as Node | null
+  if (related && (event.currentTarget as HTMLElement).contains(related)) return
+  dropTarget.value = null
+}
+
+function onRowDrop(event: DragEvent, entry: FileEntry) {
+  if (!hasTreeDrag(event)) return
+  event.preventDefault()
+  event.stopPropagation()
+  const dir = entry.isDir ? entry.path : dirname(entry.path)
+  const paths = takeDragPaths(event)
+  dropTarget.value = null
+  dragPaths.value = []
+  if (paths.length > 0) void moveInto(dir, paths)
+}
+
+function onBodyDragOver(event: DragEvent) {
+  if (!hasTreeDrag(event)) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  dropTarget.value = { rowPath: '', dir: '' }
+}
+
+function onBodyDragLeave(event: DragEvent) {
+  const related = event.relatedTarget as Node | null
+  if (related && (event.currentTarget as HTMLElement).contains(related)) return
+  if (dropTarget.value?.rowPath === '') dropTarget.value = null
+}
+
+/** 拖放到空白处：移动到工作空间根目录（从子目录移出）。 */
+function onBodyDrop(event: DragEvent) {
+  if (!hasTreeDrag(event)) return
+  event.preventDefault()
+  const paths = takeDragPaths(event)
+  dropTarget.value = null
+  dragPaths.value = []
+  if (paths.length > 0) void moveInto('', paths)
+}
+
+function takeDragPaths(event: DragEvent): string[] {
+  try {
+    const raw = event.dataTransfer?.getData('application/x-termwork-tree-paths')
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown
+      if (Array.isArray(parsed)) return parsed.filter((p): p is string => typeof p === 'string')
+    }
+  } catch {
+    // 忽略无法解析的拖拽数据
+  }
+  return dragPaths.value
 }
 
 // ---------------- 文件图标（VS Code Seti 图标主题） ----------------
@@ -530,7 +693,14 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div class="tree-body" @contextmenu.prevent="openBlankMenu">
+    <div
+      class="tree-body"
+      :class="{ 'drop-root': dropTarget?.rowPath === '' }"
+      @contextmenu.prevent="openBlankMenu"
+      @dragover="onBodyDragOver"
+      @dragleave="onBodyDragLeave"
+      @drop="onBodyDrop"
+    >
       <div v-if="rootLoading" class="empty-hint">正在读取目录…</div>
       <div v-else-if="listings['']?.error" class="tree-error">{{ listings[''].error }}</div>
       <div v-else-if="rows.length === 0" class="empty-hint">目录为空</div>
@@ -539,16 +709,24 @@ onBeforeUnmount(() => {
         :key="row.entry.path"
         class="tree-row"
         :class="[
-          { dir: row.entry.isDir, dragging: draggingPath === row.entry.path },
+          {
+            dir: row.entry.isDir,
+            selected: selectedPaths.includes(row.entry.path),
+            dragging: dragPaths.includes(row.entry.path),
+            'drop-target': dropTarget?.rowPath === row.entry.path,
+          },
           rowGitState(row.entry)?.cls ?? '',
         ]"
         :style="{ paddingLeft: 8 + row.depth * 14 + 'px' }"
         :title="row.entry.path"
         draggable="true"
-        @click="openEntry(row.entry)"
+        @click="onRowClick($event, row.entry)"
         @contextmenu.prevent.stop="openEntryMenu($event, row.entry)"
         @dragstart="onDragStart($event, row.entry)"
         @dragend="onDragEnd"
+        @dragover="onRowDragOver($event, row.entry)"
+        @dragleave="onRowDragLeave($event, row.entry)"
+        @drop="onRowDrop($event, row.entry)"
       >
         <span v-if="row.entry.isDir" class="chevron" :class="{ open: expanded[row.entry.path] }">
           <svg width="10" height="10" viewBox="0 0 10 10">
@@ -602,6 +780,9 @@ onBeforeUnmount(() => {
   overflow: auto;
   padding: 4px 0 12px;
 }
+.tree-body.drop-root {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
 .tree-row {
   display: flex;
   align-items: center;
@@ -616,6 +797,14 @@ onBeforeUnmount(() => {
 .tree-row:hover {
   background: var(--bg-hover);
   color: var(--text);
+}
+.tree-row.selected {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.tree-row.drop-target {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .tree-row.dragging {
   opacity: 0.45;

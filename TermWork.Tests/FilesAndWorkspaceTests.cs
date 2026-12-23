@@ -333,6 +333,32 @@ public class WorkspaceFileServiceTests
         Assert.Throws<InvalidOperationException>(() => service.Copy(tmp.Path, "", "root-copy"));
         Assert.Throws<FileNotFoundException>(() => service.Copy(tmp.Path, "missing.txt", "x.txt"));
     }
+
+    [Fact]
+    public void Move_MovesFileAndDirectoryAndRejectsInvalidTargets()
+    {
+        using var tmp = new TempDir();
+        var service = new WorkspaceFileService();
+        service.CreateFile(tmp.Path, "a.txt");
+        File.WriteAllText(Path.Combine(tmp.Path, "a.txt"), "hello");
+        service.CreateFile(tmp.Path, "dir/sub/b.txt");
+
+        Assert.Equal("dest/a.txt", service.Move(tmp.Path, "a.txt", "dest/a.txt"));
+        Assert.True(File.Exists(Path.Combine(tmp.Path, "dest", "a.txt")));
+        Assert.False(File.Exists(Path.Combine(tmp.Path, "a.txt")));
+
+        Assert.Equal("moved", service.Move(tmp.Path, "dir", "moved"));
+        Assert.True(File.Exists(Path.Combine(tmp.Path, "moved", "sub", "b.txt")));
+        Assert.False(Directory.Exists(Path.Combine(tmp.Path, "dir")));
+
+        Assert.Throws<InvalidOperationException>(() => service.Move(tmp.Path, "dest/a.txt", "dest/a.txt"));
+        Assert.Throws<InvalidOperationException>(() => service.Move(tmp.Path, "moved", "moved/inside"));
+        Assert.Throws<InvalidOperationException>(() => service.Move(tmp.Path, "", "x"));
+        Assert.Throws<FileNotFoundException>(() => service.Move(tmp.Path, "missing.txt", "x.txt"));
+
+        service.CreateFile(tmp.Path, "dup.txt");
+        Assert.Throws<InvalidOperationException>(() => service.Move(tmp.Path, "dup.txt", "dest/a.txt"));
+    }
 }
 
 public class WorkspaceServiceTests

@@ -328,6 +328,22 @@ export interface ClaudeSkillSyncResult {
   error?: string
 }
 
+export interface StartupNotice {
+  kind: 'updated' | 'rollback' | 'manualRollback'
+  from?: string
+  to?: string
+}
+
+export interface UpdateCheckResult {
+  currentVersion: string
+  hasUpdate: boolean
+  version?: string
+  downloadUrl?: string
+  sha256?: string
+  notes?: string
+  canRollback: boolean
+}
+
 export interface AppInfo {
   name: string
   version: string
@@ -341,6 +357,8 @@ export interface AppInfo {
   devMode?: boolean
   /** 命令行 --open 传入、等待打开的目录（仅 app.ready 返回一次）。 */
   startupPath?: string
+  /** 更新器传入的启动提示（已更新 / 已回滚），仅启动时返回一次。 */
+  notice?: StartupNotice
 }
 
 export interface Api {
@@ -357,6 +375,11 @@ export interface Api {
   }
   'system.openExternal': { params: { target: string }; result: { ok: boolean } }
   'system.clipboardHasImage': { params?: undefined; result: { hasImage: boolean } }
+
+  'update.check': { params?: undefined; result: UpdateCheckResult }
+  'update.download': { params: { version?: string }; result: { path: string; version: string } }
+  'update.apply': { params?: undefined; result: { ok: boolean } }
+  'update.rollback': { params?: undefined; result: { ok: boolean } }
 
   'workspace.list': { params?: undefined; result: { workspaces: Workspace[]; shells: ShellInfo[] } }
   'workspace.pathStatus': { params?: undefined; result: { paths: Record<string, boolean> } }
@@ -438,6 +461,10 @@ export interface Api {
   }
   'files.delete': { params: { workspaceId: string; path: string }; result: { ok: boolean } }
   'files.copy': {
+    params: { workspaceId: string; sourcePath: string; destPath: string }
+    result: { path: string }
+  }
+  'files.move': {
     params: { workspaceId: string; sourcePath: string; destPath: string }
     result: { path: string }
   }
@@ -704,4 +731,6 @@ export interface EventMap {
   'window.notificationClicked': { sessionId?: string }
   /** 已运行的实例收到资源管理器右键菜单「在燧岚工作台打开」请求。 */
   'workspace.openRequested': { path: string }
+  /** 更新包下载进度（0..100）。 */
+  'update.progress': { percent: number; received: number; total: number }
 }

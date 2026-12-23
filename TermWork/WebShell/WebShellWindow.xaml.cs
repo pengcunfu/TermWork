@@ -251,6 +251,9 @@ public partial class WebShellWindow : Window
     /// <summary>启动时由 --open 传入、等待前端就绪后打开的目录。</summary>
     public string? PendingOpenPath { get; set; }
 
+    /// <summary>更新器传入的启动提示（已更新 / 已回滚），前端就绪后提示用户。</summary>
+    public StartupNotice? StartupNotice { get; set; }
+
     /// <summary>取出并清空启动目录（前端 app.ready 时消费一次）。</summary>
     public string? ConsumePendingOpenPath()
     {

@@ -1,12 +1,35 @@
 <script setup lang="ts">
+import { computed, watch } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useLayoutStore } from '@/stores/layout'
+import { useUpdateStore } from '@/stores/update'
 
-defineProps<{ modelValue: boolean }>()
+const props = defineProps<{ modelValue: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 
 const app = useAppStore()
 const layout = useLayoutStore()
+const update = useUpdateStore()
+
+const updateDesc = computed(() => {
+  if (update.checking) return '正在获取最新版本信息…'
+  if (update.error) return update.error
+  if (update.hasUpdate && update.info?.version) {
+    return `发现新版本 v${update.info.version}（当前 v${update.info.currentVersion}）`
+  }
+  if (update.checkedOnce) return `当前已是最新版本（v${update.info?.currentVersion || app.info?.version || '-'}）`
+  return '检查 GitHub Releases 是否有新版本'
+})
+
+// 打开设置时静默刷新一次更新状态（同时获取可回滚状态），不打扰用户
+watch(
+  () => props.modelValue,
+  (open) => {
+    if (open && !update.checkedOnce && !update.checking && !update.downloading) {
+      void update.check(true)
+    }
+  },
+)
 
 function close() {
   emit('update:modelValue', false)
@@ -89,6 +112,74 @@ function close() {
           >
             <span class="switch-knob"></span>
           </button>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <div class="section-title">更新</div>
+        <div class="setting-row">
+          <div class="setting-text">
+            <div class="setting-label">
+              <template v-if="update.downloading && update.applying">正在安装并重启…</template>
+              <template v-else-if="update.downloading">正在下载更新 {{ update.progress }}%</template>
+              <template v-else-if="update.hasUpdate && update.info?.version">发现新版本 v{{ update.info.version }}</template>
+              <template v-else-if="update.checking">正在检查更新…</template>
+              <template v-else>当前版本 v{{ app.info?.version || '-' }}</template>
+            </div>
+            <div class="setting-desc" :class="{ 'update-error': !!update.error }">{{ updateDesc }}</div>
+          </div>
+          <button
+            type="button"
+            class="dialog-btn"
+            :disabled="update.checking || update.downloading"
+            @click="update.check(false)"
+          >
+            {{ update.checking ? '检查中…' : '检查更新' }}
+          </button>
+        </div>
+
+        <div v-if="update.downloading" class="update-progress">
+          <div class="update-progress-track">
+            <div class="update-progress-bar" :style="{ width: update.progress + '%' }"></div>
+          </div>
+          <span class="update-progress-text">
+            {{ update.applying ? '下载完成，正在安装并重启…' : `${update.progress}%` }}
+          </span>
+        </div>
+
+        <div v-if="update.hasUpdate && !update.downloading" class="update-card">
+          <div v-if="update.info?.notes" class="update-notes">{{ update.info.notes }}</div>
+          <div class="update-actions">
+            <button type="button" class="dialog-btn primary" @click="update.downloadAndApply()">
+              下载并安装 v{{ update.info?.version }}
+            </button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-text">
+            <div class="setting-label">启动时自动检查更新</div>
+            <div class="setting-desc">后台静默检查，发现新版本时提示；安装前仍会征求确认</div>
+          </div>
+          <button
+            type="button"
+            class="switch"
+            :class="{ on: update.autoCheck }"
+            role="switch"
+            :aria-checked="update.autoCheck"
+            :title="update.autoCheck ? '关闭启动时自动检查更新' : '开启启动时自动检查更新'"
+            @click="update.toggleAutoCheck()"
+          >
+            <span class="switch-knob"></span>
+          </button>
+        </div>
+
+        <div v-if="update.canRollback" class="setting-row">
+          <div class="setting-text">
+            <div class="setting-label">回滚到上一版本</div>
+            <div class="setting-desc">恢复更新前备份的程序文件并重启应用</div>
+          </div>
+          <button type="button" class="dialog-btn" @click="update.rollback()">回滚</button>
         </div>
       </section>
 
@@ -267,6 +358,13 @@ function close() {
 .dialog-btn:hover {
   background: var(--bg-hover);
 }
+.dialog-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.dialog-btn:disabled:hover {
+  background: transparent;
+}
 .dialog-btn.primary {
   border-color: var(--accent);
   background: var(--accent);
@@ -274,5 +372,54 @@ function close() {
 }
 .dialog-btn.primary:hover {
   background: var(--accent-hover);
+}
+.update-error {
+  color: #e06c75;
+}
+.update-card {
+  margin-top: 2px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.update-notes {
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+.update-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.update-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+}
+.update-progress-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+.update-progress-bar {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+.update-progress-text {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--text-dim);
 }
 </style>
