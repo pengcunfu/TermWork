@@ -29,6 +29,8 @@ export interface OpenFile {
   error?: string
   mode: FileMode
   previewMode: boolean
+  /** 用户是否手动切换过预览/源码；未切换时 Markdown 默认走预览模式。 */
+  previewExplicit?: boolean
   html: string
   externalChanged: boolean
   conflict: boolean
@@ -137,6 +139,12 @@ function modeFromResult(kind: string, isBinary: boolean): FileMode {
   return 'code'
 }
 
+/** 按扩展名判断是否为 Markdown 文件（与后端 FileTypeDetector 保持一致）。 */
+export function isMarkdownPath(path: string): boolean {
+  const lower = path.toLowerCase()
+  return lower.endsWith('.md') || lower.endsWith('.markdown')
+}
+
 const markdownTimers = new Map<string, number>()
 
 export const useFilesStore = defineStore('files', {
@@ -230,7 +238,7 @@ export const useFilesStore = defineStore('files', {
         loading: true,
         saving: false,
         mode: 'code',
-        previewMode: false,
+        previewMode: isMarkdownPath(path),
         html: '',
         externalChanged: false,
         conflict: false,
@@ -280,7 +288,7 @@ export const useFilesStore = defineStore('files', {
         loading: true,
         saving: false,
         mode: 'code',
-        previewMode: false,
+        previewMode: isMarkdownPath(target.path),
         html: '',
         externalChanged: false,
         conflict: false,
@@ -317,6 +325,7 @@ export const useFilesStore = defineStore('files', {
           file.externalChanged = false
           file.conflict = false
           file.html = ''
+          if (!file.previewExplicit) file.previewMode = file.mode === 'markdown'
           if (file.mode === 'markdown' && file.previewMode) {
             await this.renderMarkdown(wsId, fileId)
           }
@@ -336,6 +345,7 @@ export const useFilesStore = defineStore('files', {
         file.externalChanged = false
         file.conflict = false
         file.html = ''
+        if (!file.previewExplicit) file.previewMode = file.mode === 'markdown'
         if (file.mode === 'markdown' && file.previewMode) {
           await this.renderMarkdown(wsId, fileId)
         }
@@ -383,6 +393,7 @@ export const useFilesStore = defineStore('files', {
       const file = this.byWorkspace[wsId]?.openFiles.find((f) => f.id === fileId)
       if (!file) return
       file.previewMode = !file.previewMode
+      file.previewExplicit = true
       if (file.previewMode) await this.renderMarkdown(wsId, fileId)
     },
 
@@ -575,7 +586,7 @@ export const useFilesStore = defineStore('files', {
       const workspaceFiles = state.openFiles.filter((f) => f.origin !== 'skill')
       const previewFlags: Record<string, boolean> = {}
       for (const f of workspaceFiles) {
-        if (f.previewMode) previewFlags[f.path] = true
+        if (f.mode === 'markdown' || isMarkdownPath(f.path)) previewFlags[f.path] = f.previewMode
       }
       return {
         openPaths: workspaceFiles.map((f) => f.path),
@@ -612,9 +623,11 @@ export const useFilesStore = defineStore('files', {
         if (!state.openFiles.some((f) => f.path === path)) {
           await this.openFile(wsId, path)
           const file = state.openFiles.find((f) => f.path === path)
-          if (file && previewFlags[path] && file.mode === 'markdown') {
-            file.previewMode = true
-            await this.renderMarkdown(wsId, file.id)
+          if (file && file.mode === 'markdown' && path in previewFlags) {
+            // 恢复上次手动选择的预览/源码模式；无记录时沿用默认预览
+            file.previewMode = previewFlags[path]
+            file.previewExplicit = true
+            if (file.previewMode) await this.renderMarkdown(wsId, file.id)
           }
         }
       }
