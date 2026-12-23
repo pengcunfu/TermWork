@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import renderMathInElement from 'katex/contrib/auto-render'
 import { rpc } from '@/bridge/rpc'
 import { useWorkspacesStore } from '@/stores/workspaces'
 import { useFilesStore, type DiffTab, type MultiDiffFileEntry, type OpenFile } from '@/stores/files'
@@ -28,6 +29,34 @@ const diffTabs = computed(() => state.value?.diffTabs ?? [])
 const activeDiff = computed(() => diffTabs.value.find((d) => d.id === state.value?.activeDiffId))
 
 const fileTabsEl = ref<HTMLElement | null>(null)
+const mdBodyEl = ref<HTMLElement | null>(null)
+
+// Markdown 预览里的公式由后端输出 \(...\) / \[...\]，这里用 KaTeX 排版
+function renderMarkdownMath() {
+  const el = mdBodyEl.value
+  if (!el) return
+  try {
+    renderMathInElement(el, {
+      delimiters: [
+        { left: '\\(', right: '\\)', display: false },
+        { left: '\\[', right: '\\]', display: true },
+      ],
+      throwOnError: false,
+      strict: 'ignore',
+    })
+  } catch {
+    // 公式排版失败时保留原始 LaTeX 文本，不影响预览
+  }
+}
+
+watch(
+  () => [activeFile.value?.id, activeFile.value?.html, activeFile.value?.previewMode] as const,
+  async () => {
+    await nextTick()
+    renderMarkdownMath()
+  },
+  { immediate: true },
+)
 
 // 标签过多超出宽度时，鼠标滚轮横向滚动标签栏
 function onFileTabsWheel(event: WheelEvent) {
@@ -945,7 +974,7 @@ onBeforeUnmount(() => {
             @update:model-value="(value: string) => onContentChange(activeFile!, value)"
             @cursor-line="onCursorLine"
           />
-          <div v-else-if="activeFile.mode === 'markdown'" class="md-body" v-html="activeFile.html"></div>
+          <div v-else-if="activeFile.mode === 'markdown'" ref="mdBodyEl" class="md-body" v-html="activeFile.html"></div>
           <div v-else-if="activeFile.mode === 'image'" class="media-wrap">
             <img :key="activeFile.path + activeFile.mtimeMs" :src="mediaUrl(activeFile)" :alt="activeFile.name" />
           </div>

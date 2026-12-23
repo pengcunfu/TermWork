@@ -104,11 +104,17 @@ export interface SaveOutcome {
   message: string
 }
 
-export interface FileClipboard {
-  workspaceId: string
+export interface FileClipboardItem {
   path: string
   name: string
   isDir: boolean
+}
+
+export interface FileClipboard {
+  workspaceId: string
+  /** copy 为复制粘贴，cut 为剪切（粘贴时移动）。 */
+  mode: 'copy' | 'cut'
+  items: FileClipboardItem[]
 }
 
 function emptyState(): WorkspaceFilesState {

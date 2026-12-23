@@ -220,6 +220,16 @@ button {
   margin-right: 6px;
 }
 
+.md-body .katex {
+  font-size: 1.1em;
+}
+
+.md-body .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+
 .md-error {
   color: var(--red);
 }

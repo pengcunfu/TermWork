@@ -207,8 +207,11 @@ function fullPath(rel: string): string {
 function canPaste(dir: string): boolean {
   const clip = files.clipboard
   if (!clip || clip.workspaceId !== props.workspaceId) return false
-  if (clip.isDir && (dir === clip.path || dir.startsWith(clip.path + '/'))) return false
-  return true
+  return clip.items.some((item) => {
+    if (item.isDir && (dir === item.path || dir.startsWith(item.path + '/'))) return false
+    if (clip.mode === 'cut' && dirname(item.path) === dir) return false
+    return true
+  })
 }
 
 async function refreshDir(dir: string) {
@@ -373,14 +376,17 @@ async function moveInto(targetDir: string, paths: string[]) {
   if (targetDir) await loadDir(targetDir, true)
 }
 
-function copyEntry(entry: FileEntry) {
-  files.clipboard = {
-    workspaceId: props.workspaceId,
-    path: entry.path,
-    name: entry.name,
-    isDir: entry.isDir,
-  }
-  ElMessage.success('已复制，可在目标文件夹中右键粘贴')
+function copyEntry(entry: FileEntry, cut = false) {
+  const paths = selectedPaths.value.includes(entry.path) ? [...selectedPaths.value] : [entry.path]
+  const entries = paths.map((p) => findEntry(p)).filter((e): e is FileEntry => !!e)
+  const items = (entries.length > 0 ? entries : [entry]).map((e) => ({
+    path: e.path,
+    name: e.name,
+    isDir: e.isDir,
+  }))
+  files.clipboard = { workspaceId: props.workspaceId, mode: cut ? 'cut' : 'copy', items }
+  const label = items.length > 1 ? ` ${items.length} 项` : ''
+  ElMessage.success(cut ? `已剪切${label}，可在目标文件夹中粘贴` : `已复制${label}，可在目标文件夹中粘贴`)
 }
 
 function copyCandidate(name: string, isDir: boolean, index: number): string {
@@ -394,24 +400,53 @@ function copyCandidate(name: string, isDir: boolean, index: number): string {
 async function pasteInto(dir: string) {
   const clip = files.clipboard
   if (!clip || clip.workspaceId !== props.workspaceId || !canPaste(dir)) return
+  let entries: FileEntry[]
   try {
-    const listing = await rpc.invoke('files.list', { workspaceId: props.workspaceId, path: dir })
-    const taken = new Set(listing.entries.map((e) => e.name.toLowerCase()))
-    let index = 1
-    let candidate = copyCandidate(clip.name, clip.isDir, index)
-    while (taken.has(candidate.toLowerCase())) {
-      index++
-      candidate = copyCandidate(clip.name, clip.isDir, index)
-    }
-    await rpc.invoke('files.copy', {
-      workspaceId: props.workspaceId,
-      sourcePath: clip.path,
-      destPath: joinRel(dir, candidate),
-    })
-    await refreshDir(dir)
+    entries = (await rpc.invoke('files.list', { workspaceId: props.workspaceId, path: dir })).entries
   } catch (error) {
     ElMessage.error(errMsg(error))
+    return
   }
+  const taken = new Set(entries.map((e) => e.name.toLowerCase()))
+  const affectedDirs = new Set<string>([dir])
+  let done = 0
+  for (const item of clip.items) {
+    if (item.isDir && (dir === item.path || dir.startsWith(item.path + '/'))) continue
+    try {
+      if (clip.mode === 'cut') {
+        if (dirname(item.path) === dir) continue
+        const res = await rpc.invoke('files.move', {
+          workspaceId: props.workspaceId,
+          sourcePath: item.path,
+          destPath: joinRel(dir, item.name),
+        })
+        files.handlePathRenamed(props.workspaceId, item.path, res.path)
+        if (item.isDir) forgetSubtree(item.path)
+        affectedDirs.add(dirname(item.path))
+        done++
+      } else {
+        let index = 1
+        let candidate = copyCandidate(item.name, item.isDir, index)
+        while (taken.has(candidate.toLowerCase())) {
+          index++
+          candidate = copyCandidate(item.name, item.isDir, index)
+        }
+        taken.add(candidate.toLowerCase())
+        await rpc.invoke('files.copy', {
+          workspaceId: props.workspaceId,
+          sourcePath: item.path,
+          destPath: joinRel(dir, candidate),
+        })
+        done++
+      }
+    } catch (error) {
+      ElMessage.error(errMsg(error))
+    }
+  }
+  if (clip.mode === 'cut') files.clipboard = null
+  if (done === 0) return
+  if (dir) expanded[dir] = true
+  for (const affected of affectedDirs) await loadDir(affected, true)
 }
 
 async function copyText(text: string, label: string) {
@@ -437,6 +472,57 @@ function openBlankMenu(event: MouseEvent) {
   menu.value = { x: event.clientX, y: event.clientY }
 }
 
+// ---------------- 键盘快捷键（F2 重命名 / Ctrl+C 复制 / Ctrl+X 剪切 / Ctrl+V 粘贴） ----------------
+
+const treeBody = ref<HTMLElement | null>(null)
+
+function focusTree() {
+  treeBody.value?.focus({ preventScroll: true })
+}
+
+function activeEntry(): FileEntry | undefined {
+  const path = selectedPaths.value.includes(anchorPath.value) ? anchorPath.value : selectedPaths.value[0]
+  return path ? findEntry(path) : undefined
+}
+
+/** 粘贴目标目录：选中单个文件夹则粘贴到其中，否则粘贴到首个选中项的父目录，未选中则粘贴到根目录。 */
+function pasteDir(): string {
+  const selected = selectedPaths.value.map((p) => findEntry(p)).filter((e): e is FileEntry => !!e)
+  if (selected.length === 1 && selected[0].isDir) return selected[0].path
+  if (selected.length > 0) return dirname(selected[0].path)
+  return ''
+}
+
+function onTreeKeydown(event: KeyboardEvent) {
+  if (event.altKey || event.shiftKey) return
+  const ctrl = event.ctrlKey || event.metaKey
+  const key = event.key.toLowerCase()
+  if (!ctrl && key === 'f2') {
+    const entry = activeEntry()
+    if (!entry) return
+    event.preventDefault()
+    void renameEntry(entry)
+    return
+  }
+  if (!ctrl) return
+  if (key === 'c') {
+    const entry = activeEntry()
+    if (!entry) return
+    event.preventDefault()
+    copyEntry(entry)
+  } else if (key === 'x') {
+    const entry = activeEntry()
+    if (!entry) return
+    event.preventDefault()
+    copyEntry(entry, true)
+  } else if (key === 'v') {
+    const clip = files.clipboard
+    if (!clip || clip.workspaceId !== props.workspaceId) return
+    event.preventDefault()
+    void pasteInto(pasteDir())
+  }
+}
+
 const menuItems = computed<ContextMenuItem[]>(() => {
   const current = menu.value
   if (!current) return []
@@ -459,6 +545,7 @@ const menuItems = computed<ContextMenuItem[]>(() => {
     { label: '新建文件夹', action: () => void createDir(dir) },
     { separator: true },
     { label: '复制', action: () => copyEntry(entry) },
+    { label: '剪切', action: () => copyEntry(entry, true) },
     { label: '粘贴', disabled: !canPaste(dir), action: () => void pasteInto(dir) },
     { separator: true },
     { label: '重命名', action: () => void renameEntry(entry) },
@@ -694,8 +781,12 @@ onBeforeUnmount(() => {
     </div>
 
     <div
+      ref="treeBody"
       class="tree-body"
+      tabindex="-1"
       :class="{ 'drop-root': dropTarget?.rowPath === '' }"
+      @mousedown="focusTree"
+      @keydown="onTreeKeydown"
       @contextmenu.prevent="openBlankMenu"
       @dragover="onBodyDragOver"
       @dragleave="onBodyDragLeave"
@@ -713,6 +804,10 @@ onBeforeUnmount(() => {
             dir: row.entry.isDir,
             selected: selectedPaths.includes(row.entry.path),
             dragging: dragPaths.includes(row.entry.path),
+            cut:
+              files.clipboard?.mode === 'cut' &&
+              files.clipboard.workspaceId === props.workspaceId &&
+              files.clipboard.items.some((item) => item.path === row.entry.path),
             'drop-target': dropTarget?.rowPath === row.entry.path,
           },
           rowGitState(row.entry)?.cls ?? '',
@@ -783,6 +878,9 @@ onBeforeUnmount(() => {
 .tree-body.drop-root {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
+.tree-body:focus {
+  outline: none;
+}
 .tree-row {
   display: flex;
   align-items: center;
@@ -808,6 +906,9 @@ onBeforeUnmount(() => {
 }
 .tree-row.dragging {
   opacity: 0.45;
+}
+.tree-row.cut {
+  opacity: 0.5;
 }
 .chevron {
   width: 14px;
