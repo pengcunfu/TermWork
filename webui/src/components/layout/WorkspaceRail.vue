@@ -8,6 +8,7 @@ import { useTerminalsStore } from '@/stores/terminals'
 import { useFilesStore } from '@/stores/files'
 import { useGitStore } from '@/stores/git'
 import { useLayoutStore } from '@/stores/layout'
+import Splitter from './Splitter.vue'
 import type { Workspace, WorkspaceIconCandidate } from '@/bridge/contracts'
 
 const workspaces = useWorkspacesStore()
@@ -23,10 +24,9 @@ let listResizeObserver: ResizeObserver | null = null
 const ITEM_SIZE = 40
 const ITEM_GAP = 8
 const RAIL_PADDING_X = 6
-// 列表布局：固定宽度，行内是 16px 小图标 + 项目名
+// 列表布局：宽度可拖拽调整（存于 layout store），行内是 16px 小图标 + 项目名
 const ITEM_SIZE_LIST = 26
 const ITEM_GAP_LIST = 2
-const RAIL_LIST_WIDTH = 170
 
 const listMode = computed(() => layout.workspaceRailMode === 'list')
 
@@ -126,7 +126,7 @@ const columnCount = computed(() =>
     : Math.max(1, Math.ceil(workspaces.workspaces.length / Math.max(1, rowsPerColumn.value))),
 )
 const railWidth = computed(() => {
-  if (listMode.value) return RAIL_LIST_WIDTH
+  if (listMode.value) return layout.workspaceRailWidth
   const columns = columnCount.value
   return Math.max(
     ITEM_SIZE + RAIL_PADDING_X * 2 + 1,
@@ -1137,6 +1137,11 @@ onBeforeUnmount(() => {
       </div>
     </transition>
   </aside>
+  <Splitter
+    v-if="listMode"
+    direction="vertical"
+    @resize="(delta: number) => layout.setWorkspaceRailWidth(layout.workspaceRailWidth + delta)"
+  />
 </template>
 
 <style scoped>

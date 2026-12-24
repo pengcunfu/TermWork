@@ -5,8 +5,31 @@ const WORD_WRAP_KEY = 'termwork.wordWrap'
 const RAIL_MODE_KEY = 'termwork.workspaceRailMode'
 const GIT_QUICK_DIFF_KEY = 'termwork.git.quickDiff'
 const GIT_BLAME_KEY = 'termwork.git.blame'
+const RAIL_WIDTH_KEY = 'termwork.workspaceRailWidth'
+
+const RAIL_WIDTH_DEFAULT = 170
+const RAIL_WIDTH_MIN = 120
+const RAIL_WIDTH_MAX = 480
 
 export type WorkspaceRailMode = 'icons' | 'list'
+
+function loadStoredRailWidth(): number {
+  try {
+    const raw = Number(localStorage.getItem(RAIL_WIDTH_KEY))
+    if (!Number.isFinite(raw) || raw <= 0) return RAIL_WIDTH_DEFAULT
+    return Math.min(RAIL_WIDTH_MAX, Math.max(RAIL_WIDTH_MIN, raw))
+  } catch {
+    return RAIL_WIDTH_DEFAULT
+  }
+}
+
+function storeRailWidth(width: number) {
+  try {
+    localStorage.setItem(RAIL_WIDTH_KEY, String(width))
+  } catch {
+    // 无痕/受限环境下忽略
+  }
+}
 
 function loadStoredRailMode(): WorkspaceRailMode {
   try {
@@ -62,6 +85,7 @@ export const useLayoutStore = defineStore('layout', {
   state: () => ({
     sidebarWidth: 280,
     editorWidth: 520,
+    workspaceRailWidth: loadStoredRailWidth(),
     sidebarCollapsed: false,
     sidebarTab: 'files' as 'files' | 'git' | 'sessions' | 'codex' | 'makefile' | 'skills',
     editorVisible: true,
@@ -79,6 +103,12 @@ export const useLayoutStore = defineStore('layout', {
     },
     setEditorWidth(width: number) {
       this.editorWidth = Math.min(1000, Math.max(320, width))
+    },
+    setWorkspaceRailWidth(width: number) {
+      const clamped = Math.min(RAIL_WIDTH_MAX, Math.max(RAIL_WIDTH_MIN, width))
+      if (clamped === this.workspaceRailWidth) return
+      this.workspaceRailWidth = clamped
+      storeRailWidth(clamped)
     },
     toggleSidebar() {
       this.sidebarCollapsed = !this.sidebarCollapsed
