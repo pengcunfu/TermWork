@@ -10,6 +10,7 @@ import { useLayoutStore } from '@/stores/layout'
 import type { GitHunk } from '@/bridge/contracts'
 import { fileUrl, formatBytes, formatRelativeTime, gitStatusLetter, skillFileUrl } from '@/utils/format'
 import { splitGitPath, statusLetterClass } from '@/components/git/gitUtils'
+import { highlightMarkdownCode } from '@/utils/markdownHighlight'
 import CodeEditor from './CodeEditor.vue'
 import DiffPane from './DiffPane.vue'
 import ContextMenu, { type ContextMenuItem } from '@/components/common/ContextMenu.vue'
@@ -31,10 +32,11 @@ const activeDiff = computed(() => diffTabs.value.find((d) => d.id === state.valu
 const fileTabsEl = ref<HTMLElement | null>(null)
 const mdBodyEl = ref<HTMLElement | null>(null)
 
-// Markdown 预览里的公式由后端输出 \(...\) / \[...\]，这里用 KaTeX 排版
-function renderMarkdownMath() {
+// 围栏代码块由前端做语法高亮，公式由后端输出 \(...\) / \[...\]，这里用 KaTeX 排版
+function renderMarkdownExtras() {
   const el = mdBodyEl.value
   if (!el) return
+  highlightMarkdownCode(el)
   try {
     renderMathInElement(el, {
       delimiters: [
@@ -53,7 +55,7 @@ watch(
   () => [activeFile.value?.id, activeFile.value?.html, activeFile.value?.previewMode] as const,
   async () => {
     await nextTick()
-    renderMarkdownMath()
+    renderMarkdownExtras()
   },
   { immediate: true },
 )

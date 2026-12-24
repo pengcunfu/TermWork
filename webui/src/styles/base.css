@@ -176,6 +176,125 @@ button {
   padding: 0;
 }
 
+/* 代码块语法高亮：默认深色（VS Code Dark+），浅色主题用 Light+ 配色 */
+.md-body {
+  --hl-keyword: #569cd6;
+  --hl-string: #ce9178;
+  --hl-comment: #6a9955;
+  --hl-number: #b5cea8;
+  --hl-function: #dcdcaa;
+  --hl-variable: #9cdcfe;
+  --hl-type: #4ec9b0;
+  --hl-tag: #569cd6;
+  --hl-attr: #9cdcfe;
+  --hl-meta: #569cd6;
+  --hl-addition: #b5cea8;
+  --hl-addition-bg: rgba(155, 185, 85, 0.14);
+  --hl-deletion: #f48771;
+  --hl-deletion-bg: rgba(255, 0, 0, 0.14);
+}
+
+html[data-theme='light'] .md-body {
+  --hl-keyword: #0000ff;
+  --hl-string: #a31515;
+  --hl-comment: #008000;
+  --hl-number: #098658;
+  --hl-function: #795e26;
+  --hl-variable: #001080;
+  --hl-type: #267f99;
+  --hl-tag: #800000;
+  --hl-attr: #e50000;
+  --hl-meta: #0000ff;
+  --hl-addition: #146c2e;
+  --hl-addition-bg: rgba(20, 108, 46, 0.1);
+  --hl-deletion: #b3261e;
+  --hl-deletion-bg: rgba(179, 38, 30, 0.1);
+}
+
+.md-body pre code.hljs {
+  color: var(--text);
+  line-height: 1.55;
+  display: block;
+}
+
+.md-body .hljs-keyword,
+.md-body .hljs-doctag,
+.md-body .hljs-selector-tag,
+.md-body .hljs-meta .hljs-keyword {
+  color: var(--hl-keyword);
+}
+
+.md-body .hljs-string,
+.md-body .hljs-regexp,
+.md-body .hljs-template-tag,
+.md-body .hljs-attribute {
+  color: var(--hl-string);
+}
+
+.md-body .hljs-comment,
+.md-body .hljs-quote {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+
+.md-body .hljs-number,
+.md-body .hljs-literal,
+.md-body .hljs-symbol,
+.md-body .hljs-bullet,
+.md-body .hljs-link {
+  color: var(--hl-number);
+}
+
+.md-body .hljs-title,
+.md-body .hljs-section,
+.md-body .hljs-title.function_ {
+  color: var(--hl-function);
+}
+
+.md-body .hljs-title.class_,
+.md-body .hljs-type,
+.md-body .hljs-built_in {
+  color: var(--hl-type);
+}
+
+.md-body .hljs-variable,
+.md-body .hljs-template-variable,
+.md-body .hljs-attr,
+.md-body .hljs-property,
+.md-body .hljs-params,
+.md-body .hljs-selector-attr,
+.md-body .hljs-selector-class,
+.md-body .hljs-selector-id {
+  color: var(--hl-variable);
+}
+
+.md-body .hljs-tag,
+.md-body .hljs-name {
+  color: var(--hl-tag);
+}
+
+.md-body .hljs-meta {
+  color: var(--hl-meta);
+}
+
+.md-body .hljs-addition {
+  color: var(--hl-addition);
+  background: var(--hl-addition-bg);
+}
+
+.md-body .hljs-deletion {
+  color: var(--hl-deletion);
+  background: var(--hl-deletion-bg);
+}
+
+.md-body .hljs-emphasis {
+  font-style: italic;
+}
+
+.md-body .hljs-strong {
+  font-weight: 600;
+}
+
 .md-body blockquote {
   margin: 0.8em 0;
   padding: 0.2em 1em;
