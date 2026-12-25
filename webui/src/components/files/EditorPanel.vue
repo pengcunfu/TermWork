@@ -32,10 +32,54 @@ const activeDiff = computed(() => diffTabs.value.find((d) => d.id === state.valu
 const fileTabsEl = ref<HTMLElement | null>(null)
 const mdBodyEl = ref<HTMLElement | null>(null)
 
+/** 解析 Markdown 内的相对资源路径（以所在文件目录为基准，拒绝越出工作空间根目录）。 */
+function resolveRelativeMediaPath(markdownPath: string, rawSrc: string): string | null {
+  let src = rawSrc.split('#')[0].split('?')[0].trim()
+  if (!src) return null
+  try {
+    src = decodeURIComponent(src)
+  } catch {
+    // 非法转义时按原文处理
+  }
+  src = src.replace(/\\/g, '/')
+  const baseDir = markdownPath.includes('/') ? markdownPath.slice(0, markdownPath.lastIndexOf('/')) : ''
+  const combined = src.startsWith('/') ? src.slice(1) : baseDir ? `${baseDir}/${src}` : src
+  const parts: string[] = []
+  for (const part of combined.split('/')) {
+    if (!part || part === '.') continue
+    if (part === '..') {
+      if (parts.length === 0) return null
+      parts.pop()
+      continue
+    }
+    parts.push(part)
+  }
+  return parts.length ? parts.join('/') : null
+}
+
+/** 预览里的相对图片地址改写到 files.local 媒体服务，让 README 中的本地图片能正常显示。 */
+function rewriteMarkdownImageSources(el: HTMLElement) {
+  const file = activeFile.value
+  const workspaceId = wsId.value
+  if (!file || !workspaceId) return
+  for (const img of el.querySelectorAll<HTMLImageElement>('img[src]')) {
+    const raw = img.getAttribute('src') ?? ''
+    if (!raw || raw.startsWith('//') || raw.startsWith('#') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) continue
+    const path = resolveRelativeMediaPath(file.path, raw)
+    if (!path) continue
+    const url =
+      file.origin === 'skill'
+        ? skillFileUrl(workspaceId, file.skillSource ?? 'user', file.skillDirName ?? '', path)
+        : fileUrl(workspaceId, path)
+    img.setAttribute('src', url)
+  }
+}
+
 // 围栏代码块由前端做语法高亮，公式由后端输出 \(...\) / \[...\]，这里用 KaTeX 排版
 function renderMarkdownExtras() {
   const el = mdBodyEl.value
   if (!el) return
+  rewriteMarkdownImageSources(el)
   highlightMarkdownCode(el)
   try {
     renderMathInElement(el, {

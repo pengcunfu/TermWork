@@ -43,11 +43,57 @@ public class MarkdownRendererTests
     }
 
     [Fact]
-    public void RawHtml_IsStillEscaped()
+    public void RawHtml_LayoutAndImage_AreRendered()
     {
-        string html = MarkdownRenderer.ToHtml("<script>alert(1)</script> $x$");
+        string md = "<div align=\"center\">\n\n<img src=\"TermLink/Resources/icon.png\" width=\"96\" alt=\"TermLink logo\" />\n\n**标题**\n\n</div>\n";
+        string html = MarkdownRenderer.ToHtml(md);
+        Assert.Contains("<div align=\"center\">", html);
+        Assert.Contains("<img src=\"TermLink/Resources/icon.png\" width=\"96\" alt=\"TermLink logo\">", html);
+        Assert.Contains("<strong>标题</strong>", html);
+        Assert.Contains("</div>", html);
+    }
+
+    [Fact]
+    public void RawHtml_ScriptIsRemoved_AndMathStillWorks()
+    {
+        string html = MarkdownRenderer.ToHtml("<script>alert(1)</script>\n\n$x$");
         Assert.DoesNotContain("<script>", html);
-        Assert.Contains("&lt;script&gt;", html);
+        Assert.DoesNotContain("alert(1)", html);
         Assert.Contains("<span class=\"math\">\\(x\\)</span>", html);
+    }
+
+    [Fact]
+    public void RawHtml_EventHandlersAndDangerousUrls_AreRemoved()
+    {
+        string md = "<img src=\"a.png\" onerror=\"alert(1)\">\n\n<a href=\"javascript:alert(1)\">点我</a>\n\n" +
+                    "<a href=\"java&colon;script:alert(1)\">实体绕过</a>\n\n" +
+                    "<img src=\"data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==\">\n\n" +
+                    "<div style=\"position:fixed\" onclick=\"alert(1)\">文字</div>\n";
+        string html = MarkdownRenderer.ToHtml(md);
+        Assert.DoesNotContain("onerror", html);
+        Assert.DoesNotContain("onclick", html);
+        Assert.DoesNotContain("javascript:", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("java&colon;", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("data:text/html", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("style=", html);
+        Assert.Contains("<a>点我</a>", html);
+        Assert.Contains("<div>文字</div>", html);
+    }
+
+    [Fact]
+    public void RawHtml_SafeDataImage_IsKept()
+    {
+        string html = MarkdownRenderer.ToHtml("<img src=\"data:image/png;base64,iVBORw0KGgo=\" alt=\"ok\">");
+        Assert.Contains("src=\"data:image/png;base64,iVBORw0KGgo=\"", html);
+    }
+
+    [Fact]
+    public void TaskListCheckbox_IsKept()
+    {
+        string html = MarkdownRenderer.ToHtml("- [x] 完成\n- [ ] 未完成\n");
+        Assert.Equal(2, html.Split("<input ").Length - 1);
+        Assert.Equal(2, html.Split("type=\"checkbox\"").Length - 1);
+        Assert.Equal(2, html.Split("disabled").Length - 1);
+        Assert.Equal(1, html.Split("checked").Length - 1);
     }
 }

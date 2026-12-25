@@ -5,7 +5,8 @@ namespace TermWork.Core.Files.Services;
 
 /// <summary>
 /// Markdown → HTML 片段渲染。
-/// DisableHtml 转义原始 HTML，预览任意来源文件时不执行内嵌脚本。
+/// 允许 README 中常见的原始 HTML（居中 div、img、details 等），
+/// 渲染后经 HtmlSanitizer 白名单清洗，脚本、事件属性与危险协议会被移除。
 /// 公式交给 Markdig Mathematics 输出 \(...\) / \[...\] 占位，由前端 KaTeX 排版；
 /// 除 $...$ / $$...$$ 外，也兼容 LaTeX 常见的 \(...\) / \[...\] 定界符。
 /// </summary>
@@ -16,14 +17,13 @@ public static class MarkdownRenderer
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UseAdvancedExtensions()
         .UseMathematics()
-        .DisableHtml()
         .Build();
 
     public static string ToHtml(string markdown)
     {
         if (markdown.Length > MaxRenderChars)
             throw new InvalidOperationException($"Markdown 超过渲染上限 {MaxRenderChars:N0} 字符，请使用源码模式查看。");
-        return Markdig.Markdown.ToHtml(NormalizeMathDelimiters(markdown), Pipeline);
+        return HtmlSanitizer.Sanitize(Markdig.Markdown.ToHtml(NormalizeMathDelimiters(markdown), Pipeline));
     }
 
     /// <summary>
