@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { GitFileChange } from '@/bridge/contracts'
 import { gitStatusLetter } from '@/utils/format'
 import {
@@ -38,6 +38,14 @@ interface TreeNode {
 type Row =
   | { kind: 'folder'; key: string; name: string; path: string; depth: number; collapsed: boolean }
   | { kind: 'file'; key: string; file: GitFileChange; name: string; dir: string; depth: number }
+
+type VisibleRow = Row & { top: number; height: number }
+
+const FOLDER_HEIGHT = 24
+const FILE_HEIGHT = 26
+// 变更数量较少时直接全部渲染，超过阈值后只渲染滚动窗口附近的行
+const VIRTUAL_THRESHOLD = 120
+const OVERSCAN = 10
 
 const collapsed = ref<Set<string>>(new Set())
 
@@ -133,6 +141,114 @@ const rows = computed<Row[]>(() => {
   return result
 })
 
+// 每行的顶部偏移与总高度：行高固定（文件夹 24px / 文件 26px），可直接按像素窗口虚拟化
+const layout = computed(() => {
+  const list = rows.value
+  const tops = new Array<number>(list.length)
+  const heights = new Array<number>(list.length)
+  let y = 0
+  for (let i = 0; i < list.length; i++) {
+    const h = list[i].kind === 'folder' ? FOLDER_HEIGHT : FILE_HEIGHT
+    tops[i] = y
+    heights[i] = h
+    y += h
+  }
+  return { tops, heights, total: y }
+})
+
+const listEl = ref<HTMLElement | null>(null)
+let scroller: HTMLElement | null = null
+let resizeObserver: ResizeObserver | null = null
+let rafId = 0
+const range = ref({ start: 0, end: 0 })
+
+const visibleRows = computed<VisibleRow[]>(() => {
+  const list = rows.value
+  const { tops, heights } = layout.value
+  const start = Math.max(0, range.value.start)
+  const end = Math.min(list.length, range.value.end)
+  const out: VisibleRow[] = []
+  for (let i = start; i < end; i++) {
+    const row = list[i]
+    if (!row) continue
+    out.push({ ...row, top: tops[i], height: heights[i] } as VisibleRow)
+  }
+  return out
+})
+
+function updateRange() {
+  const count = rows.value.length
+  if (count === 0) {
+    if (range.value.start !== 0 || range.value.end !== 0) range.value = { start: 0, end: 0 }
+    return
+  }
+  if (count <= VIRTUAL_THRESHOLD || !scroller || !listEl.value) {
+    if (range.value.start !== 0 || range.value.end !== count) range.value = { start: 0, end: count }
+    return
+  }
+  const scrollRect = scroller.getBoundingClientRect()
+  const listRect = listEl.value.getBoundingClientRect()
+  const visibleTop = Math.max(0, scrollRect.top - listRect.top)
+  const visibleBottom = visibleTop + Math.max(scrollRect.height, 1)
+  const { tops, heights } = layout.value
+
+  // 二分查找第一条底部仍在可视区下方的行
+  let lo = 0
+  let hi = count - 1
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (tops[mid] + heights[mid] <= visibleTop) lo = mid + 1
+    else hi = mid
+  }
+  let start = lo
+  let end = start
+  while (end < count && tops[end] < visibleBottom) end++
+  start = Math.max(0, start - OVERSCAN)
+  end = Math.min(count, end + OVERSCAN)
+  if (range.value.start !== start || range.value.end !== end) range.value = { start, end }
+}
+
+function onScroll() {
+  if (rafId) return
+  rafId = window.requestAnimationFrame(() => {
+    rafId = 0
+    updateRange()
+  })
+}
+
+function attachScroller() {
+  const next = listEl.value?.closest('.git-scroll') as HTMLElement | null
+  if (next === scroller) return
+  if (scroller) scroller.removeEventListener('scroll', onScroll)
+  scroller = next
+  if (scroller) {
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    resizeObserver?.observe(scroller)
+  }
+}
+
+watch(rows, async () => {
+  await nextTick()
+  attachScroller()
+  updateRange()
+})
+
+onMounted(() => {
+  resizeObserver = new ResizeObserver(() => updateRange())
+  if (listEl.value) resizeObserver.observe(listEl.value)
+  attachScroller()
+  updateRange()
+})
+
+onBeforeUnmount(() => {
+  if (scroller) scroller.removeEventListener('scroll', onScroll)
+  scroller = null
+  resizeObserver?.disconnect()
+  resizeObserver = null
+  if (rafId) window.cancelAnimationFrame(rafId)
+  rafId = 0
+})
+
 function toggleFolder(path: string) {
   const next = new Set(collapsed.value)
   if (next.has(path)) next.delete(path)
@@ -170,12 +286,16 @@ function stop(event: MouseEvent) {
 </script>
 
 <template>
-  <div class="git-file-list">
-    <template v-for="row in rows" :key="row.key">
+  <div ref="listEl" class="git-file-list" :style="{ height: `${layout.total}px` }">
+    <template v-for="row in visibleRows" :key="row.key">
       <div
         v-if="row.kind === 'folder'"
         class="folder-row"
-        :style="{ paddingLeft: `${8 + row.depth * 12}px` }"
+        :style="{
+          top: `${row.top}px`,
+          height: `${row.height}px`,
+          paddingLeft: `${8 + row.depth * 12}px`,
+        }"
         :title="row.path"
         @click="toggleFolder(row.path)"
       >
@@ -187,7 +307,11 @@ function stop(event: MouseEvent) {
         v-else
         class="file-row"
         :class="{ selected: isSelected(row.file), conflicted: row.file.conflicted }"
-        :style="{ paddingLeft: `${8 + row.depth * 12}px` }"
+        :style="{
+          top: `${row.top}px`,
+          height: `${row.height}px`,
+          paddingLeft: `${8 + row.depth * 12}px`,
+        }"
         :title="row.file.origPath ? `${row.file.origPath} → ${row.file.path}` : row.file.path"
         tabindex="0"
         @click="onRowClick($event, row.file)"
@@ -240,14 +364,17 @@ function stop(event: MouseEvent) {
 
 <style scoped>
 .git-file-list {
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  width: 100%;
 }
 .folder-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
   padding-right: 8px;
   font-size: 12px;
   color: var(--text-dim);
@@ -268,10 +395,13 @@ function stop(event: MouseEvent) {
   font-weight: 500;
 }
 .file-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
   padding-right: 8px;
   cursor: pointer;
   font-size: 12.5px;

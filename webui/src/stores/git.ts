@@ -86,6 +86,58 @@ function saveCommitHistory(list: string[]) {
   }
 }
 
+/** 轮询拿到的新状态与旧状态完全一致时跳过赋值，避免海量变更列表每次轮询都触发整树重渲染。 */
+function sameGitStatus(a: GitStatus | null, b: GitStatus): boolean {
+  if (!a) return false
+  if (
+    a.isRepo !== b.isRepo ||
+    a.repoRoot !== b.repoRoot ||
+    (a.error ?? '') !== (b.error ?? '') ||
+    a.branch !== b.branch ||
+    a.detached !== b.detached ||
+    (a.oid ?? '') !== (b.oid ?? '') ||
+    a.hasHead !== b.hasHead ||
+    (a.upstream ?? '') !== (b.upstream ?? '') ||
+    a.ahead !== b.ahead ||
+    a.behind !== b.behind ||
+    (a.operation ?? '') !== (b.operation ?? '') ||
+    (a.operationDetail ?? '') !== (b.operationDetail ?? '') ||
+    (a.mergeMessage ?? '') !== (b.mergeMessage ?? '')
+  ) {
+    return false
+  }
+  const af = a.files ?? []
+  const bf = b.files ?? []
+  if (af.length !== bf.length) return false
+  for (let i = 0; i < af.length; i++) {
+    const x = af[i]
+    const y = bf[i]
+    if (
+      x.path !== y.path ||
+      (x.origPath ?? '') !== (y.origPath ?? '') ||
+      x.index !== y.index ||
+      x.worktree !== y.worktree ||
+      x.staged !== y.staged ||
+      x.unstaged !== y.unstaged ||
+      x.untracked !== y.untracked ||
+      x.conflicted !== y.conflicted
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+interface RefreshJob {
+  running: Promise<void>
+  dirty: boolean
+  dirtySilent: boolean
+  dirtyFull: boolean
+}
+
+// 每个工作空间同一时刻只跑一轮刷新；刷新期间的新请求合并成一次补跑，防止慢仓库下轮询请求层层堆积
+const refreshJobs = new Map<string, RefreshJob>()
+
 function emptyGit(): WorkspaceGitState {
   return {
     status: null,
@@ -145,10 +197,50 @@ export const useGitStore = defineStore('git', {
     /**
      * 刷新仓库状态。silent=true 时只做后台静默刷新；full=true（或非静默）时同时刷新分支、标签、储藏与远端。
      * 后台轮询使用 silent=true 且不刷新引用，避免每几秒拉起大量 git 进程。
+     * 同一工作空间的并发调用会被合并：静默轮询直接复用进行中的刷新，显式刷新或 full 刷新会在当前轮结束后补跑一次。
      */
     async refresh(wsId: string, silent = false, full = false) {
+      const existing = refreshJobs.get(wsId)
+      if (existing) {
+        if (!silent || full) {
+          existing.dirty = true
+          existing.dirtySilent = existing.dirtySilent && silent
+          existing.dirtyFull = existing.dirtyFull || full
+        }
+        return existing.running
+      }
+
       const state = this.ensure(wsId)
-      if (!silent) state.loading = true
+      const job: RefreshJob = { running: Promise.resolve(), dirty: false, dirtySilent: true, dirtyFull: false }
+      refreshJobs.set(wsId, job)
+      job.running = (async () => {
+        let nextSilent = silent
+        let nextFull = full
+        let loading = false
+        try {
+          for (;;) {
+            if (!nextSilent && !loading) {
+              state.loading = true
+              loading = true
+            }
+            await this.doRefresh(wsId, nextSilent, nextFull)
+            if (!job.dirty) break
+            nextSilent = job.dirtySilent
+            nextFull = job.dirtyFull
+            job.dirty = false
+            job.dirtySilent = true
+            job.dirtyFull = false
+          }
+        } finally {
+          if (loading) state.loading = false
+          if (refreshJobs.get(wsId) === job) refreshJobs.delete(wsId)
+        }
+      })()
+      return job.running
+    },
+
+    async doRefresh(wsId: string, silent: boolean, full: boolean) {
+      const state = this.ensure(wsId)
       try {
         if (full || !state.reposLoaded) {
           await this.loadRepositories(wsId)
@@ -161,7 +253,7 @@ export const useGitStore = defineStore('git', {
           state.activeRepoRoot = state.repositories[0].root
           status = await rpc.invoke('git.status', { workspaceId: wsId, repoRoot: state.activeRepoRoot })
         }
-        state.status = status
+        if (!sameGitStatus(state.status, status)) state.status = status
         state.error = status.isRepo ? status.error ?? '' : ''
         if (status.isRepo) {
           if (full || !silent || !state.branchesLoaded) {
@@ -188,8 +280,6 @@ export const useGitStore = defineStore('git', {
         }
       } catch (error) {
         state.error = error instanceof Error ? error.message : String(error)
-      } finally {
-        state.loading = false
       }
     },
 

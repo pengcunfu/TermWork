@@ -58,6 +58,7 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 ### 其他
 
 - **Makefile 面板**：静态解析工作空间根目录的 Makefile，提取目标与 help 说明，支持搜索并一键执行
+- **npm 脚本面板**：静态解析工作空间根目录的 package.json，列出 scripts 及命令，支持搜索并双击执行；按 packageManager 字段与锁文件自动识别 npm / pnpm / yarn / bun
 - **界面主题**：VS Code 风格深色（Dark+）与浅色（Light+）双主题，终端、Monaco 编辑器、差异视图、文件树、Git 面板配色同步切换
 - **系统设置**：`Ctrl+,` 打开设置，包含外观、编辑器与关于分组；窗口位置、尺寸与最大化状态自动记忆
 
@@ -99,7 +100,7 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 1. 下载并运行安装程序（或解压便携版运行 `TermWork.exe`）
 2. 添加项目目录为工作空间
 3. 在终端中启动 Shell 或点击「Claude」按钮
-4. 在侧栏切换文件、Git、会话、技能与 Makefile 面板
+4. 在侧栏切换文件、Git、会话、技能、Makefile 与 npm 脚本面板
 
 ## 从源码构建
 

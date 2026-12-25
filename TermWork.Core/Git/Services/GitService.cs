@@ -8,6 +8,10 @@ public sealed class GitService
 {
     private const int DiffMaxBytes = 512 * 1024;
 
+    // 同一路径的并发 status 调用合并为一次 git 进程，避免轮询 / 文件事件把命令队列堆积起来
+    private readonly Dictionary<string, Task<GitStatus>> _statusInFlight = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _statusGate = new();
+
     /// <summary>检测仓库是否处于 merge / rebase / cherry-pick / revert / bisect 中途，并读取待提交信息。</summary>
     private static void PopulateOperationState(string gitDir, GitStatus status)
     {
@@ -127,7 +131,34 @@ public sealed class GitService
         return ToResult(result);
     }
 
-    public async Task<GitStatus> GetStatusAsync(string workspaceRoot)
+    public Task<GitStatus> GetStatusAsync(string workspaceRoot)
+    {
+        string key;
+        try { key = Path.GetFullPath(workspaceRoot); }
+        catch { key = workspaceRoot; }
+        lock (_statusGate)
+        {
+            if (_statusInFlight.TryGetValue(key, out Task<GitStatus>? running))
+                return running;
+            Task<GitStatus> task = GetStatusCoreAsync(workspaceRoot);
+            _statusInFlight[key] = task;
+            _ = task.ContinueWith(
+                _ =>
+                {
+                    lock (_statusGate)
+                    {
+                        if (_statusInFlight.TryGetValue(key, out Task<GitStatus>? current) && current == task)
+                            _statusInFlight.Remove(key);
+                    }
+                },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+            return task;
+        }
+    }
+
+    private async Task<GitStatus> GetStatusCoreAsync(string workspaceRoot)
     {
         try
         {
@@ -138,7 +169,7 @@ public sealed class GitService
             GitCliResult locate = await GitCli.RunAsync(
                 workspaceRoot,
                 ["rev-parse", "--is-inside-work-tree", "--show-toplevel", "--absolute-git-dir"],
-                timeoutMs: 8000);
+                timeoutMs: 8000).ConfigureAwait(false);
             string[] locateLines = locate.StdOut.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (!locate.Success || locateLines.Length == 0 || locateLines[0] != "true")
                 return new GitStatus { IsRepo = false };
@@ -151,10 +182,12 @@ public sealed class GitService
             }
             string gitDir = locateLines.Length > 2 ? locateLines[2] : "";
 
+            // --no-optional-locks：只读查询不刷新/写回 .git/index，既避免与暂存等写操作抢锁，
+            // 也避免每次轮询都触发文件监听从而形成刷新风暴
             GitCliResult status = await GitCli.RunAsync(
                 repoRoot,
-                ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"],
-                timeoutMs: 15000);
+                ["--no-optional-locks", "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"],
+                timeoutMs: 15000).ConfigureAwait(false);
             if (!status.Success)
                 return new GitStatus { IsRepo = true, RepoRoot = repoRoot, Error = CleanMessage(status) };
 

@@ -108,7 +108,8 @@
 3. 会话（气泡图标）→ VS Code 会话 ClaudeSessionsPanel
 4. Codex 会话（机器人图标）→ CodexSessionsPanel
 5. Makefile（工具图标）→ MakefilePanel
-6. 技能（书本图标）→ ClaudeSkillsPanel
+6. npm 脚本（包图标）→ NpmPanel
+7. 技能（书本图标）→ ClaudeSkillsPanel
 
 ### 5.2 文件树 FileTree（文件标签页）
 
@@ -139,7 +140,13 @@
 - 搜索框。
 - 目标列表 `make-row`：目标名、默认标记、说明；双击在终端执行。
 
-### 5.6 技能面板 ClaudeSkillsPanel
+### 5.6 npm 脚本面板 NpmPanel
+
+- 头部：文件名、脚本总数、检测到的包管理器标签、刷新按钮。
+- 搜索框（按脚本名或命令过滤）。
+- 脚本列表 `npm-row`：脚本名、命令文本；双击在终端执行 `<包管理器> run <脚本>`。
+
+### 5.7 技能面板 ClaudeSkillsPanel
 
 - 头部：标题、总数、刷新按钮。
 - 同步卡片 `sync-card`：同步状态、源/备份路径、同步按钮、从备份恢复。

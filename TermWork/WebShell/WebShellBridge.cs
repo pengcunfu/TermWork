@@ -1372,6 +1372,12 @@ internal sealed class WebShellBridge : IDisposable
                 return CoreServices.Makefiles.List(root);
             }
 
+            case "npm.list":
+            {
+                (string root, _) = RequireWorkspace(parameters);
+                return CoreServices.Npm.List(root);
+            }
+
             // ---------------- claude skills ----------------
 
             case "claudeSkills.list":

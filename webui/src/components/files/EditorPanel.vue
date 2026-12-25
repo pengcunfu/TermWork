@@ -29,6 +29,27 @@ const activeFile = computed(() => openFiles.value.find((f) => f.id === state.val
 const diffTabs = computed(() => state.value?.diffTabs ?? [])
 const activeDiff = computed(() => diffTabs.value.find((d) => d.id === state.value?.activeDiffId))
 
+// 多文件差异的文件侧栏分页渲染：变更很多时（例如全部更改）避免一次生成上万个节点拖死界面
+const MULTI_FILE_PAGE = 200
+const multiFileLimit = ref(MULTI_FILE_PAGE)
+watch(
+  () => activeDiff.value?.id,
+  () => {
+    multiFileLimit.value = MULTI_FILE_PAGE
+  },
+)
+const multiVisibleFiles = computed(() => {
+  const files = activeDiff.value?.multi?.files ?? []
+  return files.length <= multiFileLimit.value ? files : files.slice(0, multiFileLimit.value)
+})
+const multiHiddenCount = computed(() => {
+  const total = activeDiff.value?.multi?.files.length ?? 0
+  return Math.max(0, total - multiVisibleFiles.value.length)
+})
+function showMoreMultiFiles() {
+  multiFileLimit.value += MULTI_FILE_PAGE * 5
+}
+
 const fileTabsEl = ref<HTMLElement | null>(null)
 const mdBodyEl = ref<HTMLElement | null>(null)
 
@@ -867,7 +888,7 @@ onBeforeUnmount(() => {
       <div v-if="activeDiff.multi" class="multi-diff-wrap">
         <aside class="multi-diff-files">
           <button
-            v-for="entry in activeDiff.multi.files"
+            v-for="entry in multiVisibleFiles"
             :key="entry.path"
             class="multi-file-row"
             :class="{ active: entry.path === activeDiff.multiActivePath }"
@@ -884,6 +905,9 @@ onBeforeUnmount(() => {
               </span>
             </span>
             <span v-if="multiFileStats(entry)" class="file-stats">{{ multiFileStats(entry) }}</span>
+          </button>
+          <button v-if="multiHiddenCount > 0" class="multi-file-more" @click="showMoreMultiFiles">
+            显示更多（还有 {{ multiHiddenCount }} 个）
           </button>
         </aside>
         <div class="editor-body">
@@ -1284,6 +1308,21 @@ onBeforeUnmount(() => {
 .multi-file-row.active {
   background: var(--accent-soft);
   color: var(--text);
+}
+.multi-file-more {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  color: var(--accent-hover);
+  font-size: 11.5px;
+  text-align: center;
+  cursor: pointer;
+}
+.multi-file-more:hover {
+  background: var(--bg-hover);
+  text-decoration: underline;
 }
 .multi-file-name {
   flex: 1;

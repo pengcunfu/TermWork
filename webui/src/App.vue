@@ -312,9 +312,11 @@ onMounted(async () => {
               ? 'codex'
               : session.layout.sidebarTab === 'makefile'
                 ? 'makefile'
-                : session.layout.sidebarTab === 'skills'
-                  ? 'skills'
-                  : 'files'
+                : session.layout.sidebarTab === 'npm'
+                  ? 'npm'
+                  : session.layout.sidebarTab === 'skills'
+                    ? 'skills'
+                    : 'files'
       if (typeof session.layout.editorVisible === 'boolean') layout.editorVisible = session.layout.editorVisible
       if (typeof session.layout.wordWrap === 'boolean') layout.setWordWrap(session.layout.wordWrap)
       if (session.layout.theme === 'light' || session.layout.theme === 'dark') layout.applyTheme(session.layout.theme)

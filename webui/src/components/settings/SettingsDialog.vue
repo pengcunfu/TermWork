@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useLayoutStore } from '@/stores/layout'
 import { useUpdateStore } from '@/stores/update'
@@ -10,6 +10,17 @@ const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
 const app = useAppStore()
 const layout = useLayoutStore()
 const update = useUpdateStore()
+
+type SettingsCategory = 'appearance' | 'editor' | 'update' | 'about'
+
+const categories: { key: SettingsCategory; label: string; icon: string }[] = [
+  { key: 'appearance', label: '外观', icon: 'M12 3a9 9 0 1 0 9 9c0-.8-.7-1.5-1.5-1.5H17a2 2 0 0 1-2-2V6.5C15 5.1 13.9 3 12 3Z' },
+  { key: 'editor', label: '编辑器', icon: 'M4 6h16M4 12h10M4 18h13' },
+  { key: 'update', label: '更新', icon: 'M12 4v10m0 0-4-4m4 4 4-4M5 19h14' },
+  { key: 'about', label: '关于', icon: 'M12 8h.01M11 12h1v5h1M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z' },
+]
+
+const activeCategory = ref<SettingsCategory>('appearance')
 
 const updateDesc = computed(() => {
   if (update.checking) return '正在获取最新版本信息…'
@@ -40,173 +51,191 @@ function close() {
   <el-dialog
     :model-value="modelValue"
     title="系统设置"
-    width="520px"
+    width="720px"
     append-to-body
     :close-on-click-modal="true"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <div class="settings-body">
-      <section class="settings-section">
-        <div class="section-title">外观</div>
-        <div class="setting-row">
-          <div class="setting-text">
-            <div class="setting-label">主题</div>
-            <div class="setting-desc">切换深色或浅色界面</div>
-          </div>
-          <div class="segmented">
-            <button
-              type="button"
-              :class="{ active: layout.theme === 'dark' }"
-              @click="layout.applyTheme('dark')"
-            >
-              深色
-            </button>
-            <button
-              type="button"
-              :class="{ active: layout.theme === 'light' }"
-              @click="layout.applyTheme('light')"
-            >
-              浅色
-            </button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <div class="setting-text">
-            <div class="setting-label">工作空间栏布局</div>
-            <div class="setting-desc">图标竖排或列表显示项目</div>
-          </div>
-          <div class="segmented">
-            <button
-              type="button"
-              :class="{ active: layout.workspaceRailMode === 'icons' }"
-              @click="layout.setWorkspaceRailMode('icons')"
-            >
-              图标
-            </button>
-            <button
-              type="button"
-              :class="{ active: layout.workspaceRailMode === 'list' }"
-              @click="layout.setWorkspaceRailMode('list')"
-            >
-              列表
-            </button>
-          </div>
-        </div>
-      </section>
+    <div class="settings-layout">
+      <nav class="settings-nav">
+        <button
+          v-for="item in categories"
+          :key="item.key"
+          type="button"
+          class="nav-item"
+          :class="{ active: activeCategory === item.key }"
+          @click="activeCategory = item.key"
+        >
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path :d="item.icon" />
+          </svg>
+          <span>{{ item.label }}</span>
+        </button>
+      </nav>
 
-      <section class="settings-section">
-        <div class="section-title">编辑器</div>
-        <div class="setting-row">
-          <div class="setting-text">
-            <div class="setting-label">自动换行</div>
-            <div class="setting-desc">超出宽度的长行自动折行显示</div>
-          </div>
-          <button
-            type="button"
-            class="switch"
-            :class="{ on: layout.wordWrap }"
-            role="switch"
-            :aria-checked="layout.wordWrap"
-            :title="layout.wordWrap ? '关闭自动换行' : '开启自动换行'"
-            @click="layout.toggleWordWrap()"
-          >
-            <span class="switch-knob"></span>
-          </button>
-        </div>
-      </section>
-
-      <section class="settings-section">
-        <div class="section-title">更新</div>
-        <div class="setting-row">
-          <div class="setting-text">
-            <div class="setting-label">
-              <template v-if="update.downloading && update.applying">正在安装并重启…</template>
-              <template v-else-if="update.downloading">正在下载更新 {{ update.progress }}%</template>
-              <template v-else-if="update.hasUpdate && update.info?.version">发现新版本 v{{ update.info.version }}</template>
-              <template v-else-if="update.checking">正在检查更新…</template>
-              <template v-else>当前版本 v{{ app.info?.version || '-' }}</template>
+      <div class="settings-body">
+        <template v-if="activeCategory === 'appearance'">
+          <div class="section-title">外观</div>
+          <div class="setting-row">
+            <div class="setting-text">
+              <div class="setting-label">主题</div>
+              <div class="setting-desc">切换深色或浅色界面</div>
             </div>
-            <div class="setting-desc" :class="{ 'update-error': !!update.error }">{{ updateDesc }}</div>
+            <div class="segmented">
+              <button
+                type="button"
+                :class="{ active: layout.theme === 'dark' }"
+                @click="layout.applyTheme('dark')"
+              >
+                深色
+              </button>
+              <button
+                type="button"
+                :class="{ active: layout.theme === 'light' }"
+                @click="layout.applyTheme('light')"
+              >
+                浅色
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            class="dialog-btn"
-            :disabled="update.checking || update.downloading"
-            @click="update.check(false)"
-          >
-            {{ update.checking ? '检查中…' : '检查更新' }}
-          </button>
-        </div>
-
-        <div v-if="update.downloading" class="update-progress">
-          <div class="update-progress-track">
-            <div class="update-progress-bar" :style="{ width: update.progress + '%' }"></div>
+          <div class="setting-row">
+            <div class="setting-text">
+              <div class="setting-label">工作空间栏布局</div>
+              <div class="setting-desc">图标竖排或列表显示项目</div>
+            </div>
+            <div class="segmented">
+              <button
+                type="button"
+                :class="{ active: layout.workspaceRailMode === 'icons' }"
+                @click="layout.setWorkspaceRailMode('icons')"
+              >
+                图标
+              </button>
+              <button
+                type="button"
+                :class="{ active: layout.workspaceRailMode === 'list' }"
+                @click="layout.setWorkspaceRailMode('list')"
+              >
+                列表
+              </button>
+            </div>
           </div>
-          <span class="update-progress-text">
-            {{ update.applying ? '下载完成，正在安装并重启…' : `${update.progress}%` }}
-          </span>
-        </div>
+        </template>
 
-        <div v-if="update.hasUpdate && !update.downloading" class="update-card">
-          <div v-if="update.info?.notes" class="update-notes">{{ update.info.notes }}</div>
-          <div class="update-actions">
-            <button type="button" class="dialog-btn primary" @click="update.downloadAndApply()">
-              下载并安装 v{{ update.info?.version }}
+        <template v-else-if="activeCategory === 'editor'">
+          <div class="section-title">编辑器</div>
+          <div class="setting-row">
+            <div class="setting-text">
+              <div class="setting-label">自动换行</div>
+              <div class="setting-desc">超出宽度的长行自动折行显示</div>
+            </div>
+            <button
+              type="button"
+              class="switch"
+              :class="{ on: layout.wordWrap }"
+              role="switch"
+              :aria-checked="layout.wordWrap"
+              :title="layout.wordWrap ? '关闭自动换行' : '开启自动换行'"
+              @click="layout.toggleWordWrap()"
+            >
+              <span class="switch-knob"></span>
             </button>
           </div>
-        </div>
+        </template>
 
-        <div class="setting-row">
-          <div class="setting-text">
-            <div class="setting-label">启动时自动检查更新</div>
-            <div class="setting-desc">后台静默检查，发现新版本时提示；安装前仍会征求确认</div>
+        <template v-else-if="activeCategory === 'update'">
+          <div class="section-title">更新</div>
+          <div class="setting-row">
+            <div class="setting-text">
+              <div class="setting-label">
+                <template v-if="update.downloading && update.applying">正在安装并重启…</template>
+                <template v-else-if="update.downloading">正在下载更新 {{ update.progress }}%</template>
+                <template v-else-if="update.hasUpdate && update.info?.version">发现新版本 v{{ update.info.version }}</template>
+                <template v-else-if="update.checking">正在检查更新…</template>
+                <template v-else>当前版本 v{{ app.info?.version || '-' }}</template>
+              </div>
+              <div class="setting-desc" :class="{ 'update-error': !!update.error }">{{ updateDesc }}</div>
+            </div>
+            <button
+              type="button"
+              class="dialog-btn"
+              :disabled="update.checking || update.downloading"
+              @click="update.check(false)"
+            >
+              {{ update.checking ? '检查中…' : '检查更新' }}
+            </button>
           </div>
-          <button
-            type="button"
-            class="switch"
-            :class="{ on: update.autoCheck }"
-            role="switch"
-            :aria-checked="update.autoCheck"
-            :title="update.autoCheck ? '关闭启动时自动检查更新' : '开启启动时自动检查更新'"
-            @click="update.toggleAutoCheck()"
-          >
-            <span class="switch-knob"></span>
-          </button>
-        </div>
 
-        <div v-if="update.canRollback" class="setting-row">
-          <div class="setting-text">
-            <div class="setting-label">回滚到上一版本</div>
-            <div class="setting-desc">恢复更新前备份的程序文件并重启应用</div>
+          <div v-if="update.downloading" class="update-progress">
+            <div class="update-progress-track">
+              <div class="update-progress-bar" :style="{ width: update.progress + '%' }"></div>
+            </div>
+            <span class="update-progress-text">
+              {{ update.applying ? '下载完成，正在安装并重启…' : `${update.progress}%` }}
+            </span>
           </div>
-          <button type="button" class="dialog-btn" @click="update.rollback()">回滚</button>
-        </div>
-      </section>
 
-      <section class="settings-section">
-        <div class="section-title">关于</div>
-        <div class="about-row">
-          <span class="about-label">应用</span>
-          <span class="about-value">{{ app.info?.name || '燧岚工作台' }}</span>
-        </div>
-        <div class="about-row">
-          <span class="about-label">版本</span>
-          <span class="about-value">v{{ app.info?.version || '-' }}</span>
-        </div>
-        <div class="about-row">
-          <span class="about-label">运行模式</span>
-          <span class="about-value">
-            <span v-if="app.info?.devMode" class="dev-tag">开发模式（Debug 构建）</span>
-            <span v-else>正式版</span>
-          </span>
-        </div>
-        <div class="about-row">
-          <span class="about-label">数据目录</span>
-          <span class="about-value selectable mono" :title="app.info?.dataDir">
-            {{ app.info?.dataDir || '-' }}
-          </span>
-        </div>
-      </section>
+          <div v-if="update.hasUpdate && !update.downloading" class="update-card">
+            <div v-if="update.info?.notes" class="update-notes">{{ update.info.notes }}</div>
+            <div class="update-actions">
+              <button type="button" class="dialog-btn primary" @click="update.downloadAndApply()">
+                下载并安装 v{{ update.info?.version }}
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-text">
+              <div class="setting-label">启动时自动检查更新</div>
+              <div class="setting-desc">后台静默检查，发现新版本时提示；安装前仍会征求确认</div>
+            </div>
+            <button
+              type="button"
+              class="switch"
+              :class="{ on: update.autoCheck }"
+              role="switch"
+              :aria-checked="update.autoCheck"
+              :title="update.autoCheck ? '关闭启动时自动检查更新' : '开启启动时自动检查更新'"
+              @click="update.toggleAutoCheck()"
+            >
+              <span class="switch-knob"></span>
+            </button>
+          </div>
+
+          <div v-if="update.canRollback" class="setting-row">
+            <div class="setting-text">
+              <div class="setting-label">回滚到上一版本</div>
+              <div class="setting-desc">恢复更新前备份的程序文件并重启应用</div>
+            </div>
+            <button type="button" class="dialog-btn" @click="update.rollback()">回滚</button>
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="section-title">关于</div>
+          <div class="about-row">
+            <span class="about-label">应用</span>
+            <span class="about-value">{{ app.info?.name || '燧岚工作台' }}</span>
+          </div>
+          <div class="about-row">
+            <span class="about-label">版本</span>
+            <span class="about-value">v{{ app.info?.version || '-' }}</span>
+          </div>
+          <div class="about-row">
+            <span class="about-label">运行模式</span>
+            <span class="about-value">
+              <span v-if="app.info?.devMode" class="dev-tag">开发模式（Debug 构建）</span>
+              <span v-else>正式版</span>
+            </span>
+          </div>
+          <div class="about-row">
+            <span class="about-label">数据目录</span>
+            <span class="about-value selectable mono" :title="app.info?.dataDir">
+              {{ app.info?.dataDir || '-' }}
+            </span>
+          </div>
+        </template>
+      </div>
     </div>
     <template #footer>
       <button type="button" class="dialog-btn primary" @click="close">完成</button>
@@ -215,15 +244,61 @@ function close() {
 </template>
 
 <style scoped>
-.settings-body {
+.settings-layout {
   display: flex;
-  flex-direction: column;
-  gap: 18px;
+  gap: 20px;
+  min-height: 360px;
 }
-.settings-section {
+.settings-nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+  width: 140px;
+  flex-shrink: 0;
+  padding-right: 14px;
+  border-right: 1px solid var(--border-subtle);
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.nav-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.nav-item.active {
+  background: var(--accent-soft, rgba(64, 158, 255, 0.14));
+  color: var(--accent);
+  font-weight: 500;
+}
+.nav-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.settings-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.settings-body > .section-title {
+  margin-bottom: 2px;
 }
 .section-title {
   font-size: 11.5px;

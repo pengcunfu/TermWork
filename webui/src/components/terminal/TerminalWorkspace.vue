@@ -163,6 +163,7 @@ const tabMenuItems = computed(() => {
   if (!current) return []
   const list = tabs.value
   const index = list.findIndex((t) => t.id === current.tab.id)
+  const idleCount = list.filter((t) => !terminals.isTabActive(props.workspaceId, t.id)).length
   return [
     { label: '重命名标签', action: () => void renameTab(current.tab) },
     { label: '复制标签', action: () => cloneTab(current.tab) },
@@ -184,6 +185,12 @@ const tabMenuItems = computed(() => {
       action: () => terminals.closeTabsToLeft(props.workspaceId, current.tab.id),
     },
     { label: '关闭所有标签', action: () => terminals.closeAllTabs(props.workspaceId) },
+    { separator: true },
+    {
+      label: '关闭未运行的标签',
+      disabled: idleCount === 0,
+      action: () => void terminals.closeIdleTabs(props.workspaceId),
+    },
   ]
 })
 

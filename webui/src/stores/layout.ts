@@ -87,7 +87,7 @@ export const useLayoutStore = defineStore('layout', {
     editorWidth: 520,
     workspaceRailWidth: loadStoredRailWidth(),
     sidebarCollapsed: false,
-    sidebarTab: 'files' as 'files' | 'git' | 'sessions' | 'codex' | 'makefile' | 'skills',
+    sidebarTab: 'files' as 'files' | 'git' | 'sessions' | 'codex' | 'makefile' | 'npm' | 'skills',
     editorVisible: true,
     theme: loadStoredTheme() as ThemeMode,
     wordWrap: loadStoredWordWrap(),

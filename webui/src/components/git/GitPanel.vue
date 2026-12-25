@@ -95,6 +95,33 @@ const stagedFiles = computed(() => (status.value?.files ?? []).filter((f) => f.s
 const changeFiles = computed(() =>
   (status.value?.files ?? []).filter((f) => !f.conflicted && (f.unstaged || f.untracked)),
 )
+
+// 提交详情 / 储藏详情的变更文件分页渲染，避免一次提交或储藏包含海量文件时卡住界面
+const DETAIL_FILE_PAGE = 200
+const detailFileLimit = ref(DETAIL_FILE_PAGE)
+watch(
+  () => [state.value?.commitDetail?.commit.sha, state.value?.stashDetail?.stash.ref] as const,
+  () => {
+    detailFileLimit.value = DETAIL_FILE_PAGE
+  },
+)
+const commitDetailVisibleFiles = computed(() => {
+  const list = state.value?.commitDetail?.files ?? []
+  return list.length <= detailFileLimit.value ? list : list.slice(0, detailFileLimit.value)
+})
+const stashDetailVisibleFiles = computed(() => {
+  const list = state.value?.stashDetail?.files ?? []
+  return list.length <= detailFileLimit.value ? list : list.slice(0, detailFileLimit.value)
+})
+const commitDetailHiddenCount = computed(
+  () => (state.value?.commitDetail?.files.length ?? 0) - commitDetailVisibleFiles.value.length,
+)
+const stashDetailHiddenCount = computed(
+  () => (state.value?.stashDetail?.files.length ?? 0) - stashDetailVisibleFiles.value.length,
+)
+function showMoreDetailFiles() {
+  detailFileLimit.value += DETAIL_FILE_PAGE * 5
+}
 const stashes = computed(() => state.value?.stashes ?? [])
 const localBranches = computed(() => (state.value?.branches ?? []).filter((b) => !b.remote))
 const remoteBranches = computed(() => (state.value?.branches ?? []).filter((b) => b.remote))
@@ -1776,7 +1803,7 @@ onBeforeUnmount(() => {
               <span class="count">{{ state.stashDetail.files.length }}</span>
             </div>
             <div
-              v-for="file in state.stashDetail.files"
+              v-for="file in stashDetailVisibleFiles"
               :key="file.path"
               class="commit-file-row"
               :title="file.origPath ? `${file.origPath} → ${file.path}` : file.path"
@@ -1805,6 +1832,11 @@ onBeforeUnmount(() => {
                 @click.stop="restoreStashFile(file)"
               >
                 <i class="codicon codicon-reply"></i>
+              </button>
+            </div>
+            <div v-if="stashDetailHiddenCount > 0" class="empty-hint">
+              <button class="link-btn" @click="showMoreDetailFiles">
+                显示更多（还有 {{ stashDetailHiddenCount }} 个文件）
               </button>
             </div>
             <div v-if="state.stashDetail.files.length === 0" class="empty-hint">
@@ -2034,7 +2066,7 @@ onBeforeUnmount(() => {
               </button>
             </div>
             <div
-              v-for="file in state.commitDetail.files"
+              v-for="file in commitDetailVisibleFiles"
               :key="file.path"
               class="commit-file-row"
               :title="file.origPath ? `${file.origPath} → ${file.path}` : file.path"
@@ -2057,6 +2089,11 @@ onBeforeUnmount(() => {
               >
                 {{ commitFileStats(file) }}
               </span>
+            </div>
+            <div v-if="commitDetailHiddenCount > 0" class="empty-hint">
+              <button class="link-btn" @click="showMoreDetailFiles">
+                显示更多（还有 {{ commitDetailHiddenCount }} 个文件）
+              </button>
             </div>
           </div>
         </template>

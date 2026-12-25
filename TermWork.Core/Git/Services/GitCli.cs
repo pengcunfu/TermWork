@@ -17,7 +17,11 @@ public static class GitCli
     {
         string key = Path.GetFullPath(root);
         SemaphoreSlim gate = Gates.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync().ConfigureAwait(false);
+        // 等待同仓库其他 git 命令也计入超时，避免慢命令（大仓库 status、推送）导致调用无限排队堆积
+        var waitWatch = Stopwatch.StartNew();
+        if (!await gate.WaitAsync(timeoutMs).ConfigureAwait(false))
+            return new GitCliResult { ExitCode = -1, TimedOut = true, StdErr = "git 执行超时" };
+        int remainingMs = Math.Max(1000, timeoutMs - (int)waitWatch.ElapsedMilliseconds);
         try
         {
             var psi = new ProcessStartInfo
@@ -66,7 +70,7 @@ public static class GitCli
             }
 
             bool exited = false;
-            using (var cts = new CancellationTokenSource(timeoutMs))
+            using (var cts = new CancellationTokenSource(remainingMs))
             {
                 try
                 {

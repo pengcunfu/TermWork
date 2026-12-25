@@ -289,17 +289,35 @@ function deserializeNode(node: SerializedNode): PaneNode {
 }
 
 /**
- * 窗格是否正在运行任务：后端探测到有子进程在跑，或 Claude / Codex 处于运行中 / 待确认状态。
+ * 窗格是否由 AI 助手 hooks 接管状态：hooks 上报过状态或时间戳，说明当前运行着 Claude / Codex。
+ * 助手进程在等待输入时也会一直存活（后端探测到的子进程数为 2），因此这类窗格不能再用
+ * 后端 busy 判断是否在跑任务，否则回答结束后关闭终端仍会误报「正在运行」。
+ */
+function leafManagedByAgent(leaf: PaneLeaf): boolean {
+  return (
+    leaf.claudeState !== undefined ||
+    leaf.claudeUpdatedAt !== undefined ||
+    leaf.codexState !== undefined ||
+    leaf.codexUpdatedAt !== undefined
+  )
+}
+
+/**
+ * 窗格是否正在运行任务：Claude / Codex 处于运行中 / 待确认状态；普通终端以
+ * 后端探测到的子进程为准；已由 hooks 接管且处于空闲（已完成 / 已确认 / 等待输入）的助手窗格不算。
  * 仅停在 shell 提示符的空闲终端不算正在运行。
  */
 function leafIsActive(leaf: PaneLeaf, busySessions: Record<string, boolean>): boolean {
-  if (leaf.status === 'running' && leaf.sessionId && busySessions[leaf.sessionId]) return true
-  return (
+  if (
     leaf.claudeState === 'running' ||
     leaf.claudeState === 'attention' ||
     leaf.codexState === 'running' ||
     leaf.codexState === 'attention'
-  )
+  ) {
+    return true
+  }
+  if (leafManagedByAgent(leaf)) return false
+  return leaf.status === 'running' && !!leaf.sessionId && !!busySessions[leaf.sessionId]
 }
 
 function collectActivePanes(node: PaneNode, busySessions: Record<string, boolean>, out: string[]) {
@@ -474,8 +492,13 @@ export const useTerminalsStore = defineStore('terminals', {
         targetLeaf.codexMessage = undefined
         targetLeaf.codexUpdatedAt = undefined
       }
-      // SessionStart 仅用于绑定会话 id，不改变运行状态
-      if (state === 'session') return
+      // SessionStart 仅用于绑定会话 id，不改变运行状态；记录时间戳表示该窗格已由 hooks 接管（等待输入）
+      if (state === 'session') {
+        if (timestamp && (!targetLeaf.claudeUpdatedAt || timestamp > targetLeaf.claudeUpdatedAt)) {
+          targetLeaf.claudeUpdatedAt = timestamp
+        }
+        return
+      }
       targetLeaf.codexState = undefined
       targetLeaf.codexMessage = undefined
       // 异步 hook 的落盘顺序可能与事件顺序不一致，按时间戳丢弃过期事件
@@ -484,6 +507,8 @@ export const useTerminalsStore = defineStore('terminals', {
       if (state === 'clear') {
         targetLeaf.claudeState = undefined
         targetLeaf.claudeMessage = undefined
+        // 助手进程已退出，交还给后端子进程探测（此时终端里再跑长命令仍会提示）
+        targetLeaf.claudeUpdatedAt = undefined
         return
       }
       const previous = targetLeaf.claudeState
@@ -543,7 +568,12 @@ export const useTerminalsStore = defineStore('terminals', {
         targetLeaf.claudeMessage = undefined
         targetLeaf.claudeUpdatedAt = undefined
       }
-      if (state === 'session') return
+      if (state === 'session') {
+        if (timestamp && (!targetLeaf.codexUpdatedAt || timestamp > targetLeaf.codexUpdatedAt)) {
+          targetLeaf.codexUpdatedAt = timestamp
+        }
+        return
+      }
       targetLeaf.claudeState = undefined
       targetLeaf.claudeMessage = undefined
       if (timestamp && targetLeaf.codexUpdatedAt && timestamp < targetLeaf.codexUpdatedAt) return
@@ -551,6 +581,8 @@ export const useTerminalsStore = defineStore('terminals', {
       if (state === 'clear') {
         targetLeaf.codexState = undefined
         targetLeaf.codexMessage = undefined
+        // 助手进程已退出，交还给后端子进程探测
+        targetLeaf.codexUpdatedAt = undefined
         return
       }
       const previous = targetLeaf.codexState
@@ -728,6 +760,39 @@ export const useTerminalsStore = defineStore('terminals', {
 
     async closeTab(wsId: string, tabId: string): Promise<boolean> {
       return this.closeTabs(wsId, [tabId])
+    },
+
+    /** 标签下是否有正在运行任务的窗格（供界面判断能否一键关闭空闲标签）。 */
+    isTabActive(wsId: string, tabId: string): boolean {
+      const state = this.byWorkspace[wsId]
+      const tab = state?.tabs.find((t) => t.id === tabId)
+      if (!tab) return false
+      let active = false
+      walkLeaves(tab.root, (leaf) => {
+        if (leafIsActive(leaf, this.busySessions)) active = true
+      })
+      return active
+    },
+
+    /** 关闭没有任务在运行的标签（不弹确认，正在运行的标签保留），返回关闭的标签数量。 */
+    async closeIdleTabs(wsId: string): Promise<number> {
+      if (!this.byWorkspace[wsId]) return 0
+      // 先刷新一次子进程状态，避免刚启动的命令被当成空闲误关
+      await this.refreshRunningTasks()
+      const state = this.byWorkspace[wsId]
+      if (!state) return 0
+      const ids = state.tabs
+        .filter((tab) => {
+          let active = false
+          walkLeaves(tab.root, (leaf) => {
+            if (leafIsActive(leaf, this.busySessions)) active = true
+          })
+          return !active
+        })
+        .map((t) => t.id)
+      if (ids.length === 0) return 0
+      this.applyCloseTabs(wsId, ids)
+      return ids.length
     },
 
     async closeTabs(wsId: string, tabIds: string[]): Promise<boolean> {

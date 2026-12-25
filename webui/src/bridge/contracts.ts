@@ -276,6 +276,19 @@ export interface MakefileInfo {
   targets: MakefileTargetInfo[]
 }
 
+export interface NpmScriptInfo {
+  name: string
+  command: string
+}
+
+export interface NpmInfo {
+  exists: boolean
+  file?: string
+  packageManager: string
+  scripts: NpmScriptInfo[]
+  error?: string
+}
+
 export interface ClaudeSkillFileInfo {
   path: string
   size: number
@@ -656,6 +669,7 @@ export interface Api {
   'codexSessions.delete': { params: { workspaceId: string; sessionId: string }; result: { ok: boolean } }
 
   'makefile.list': { params: { workspaceId: string }; result: MakefileInfo }
+  'npm.list': { params: { workspaceId: string }; result: NpmInfo }
 
   'claudeSkills.list': {
     params: { workspaceId?: string }

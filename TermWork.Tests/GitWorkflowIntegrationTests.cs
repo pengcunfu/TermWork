@@ -615,4 +615,42 @@ public class GitWorkflowIntegrationTests : IDisposable
         Assert.True(removeRemote.Ok, removeRemote.Message);
         Assert.Empty(await _git.GetRemotesAsync(_dir));
     }
+
+    [Fact]
+    public async Task GetStatus_ConcurrentCalls_ShareOneQuery()
+    {
+        await InitRepoAsync();
+        for (int i = 0; i < 200; i++)
+            Write($"many/f{i}.txt", "x\n");
+
+        Task<GitStatus> first = _git.GetStatusAsync(_dir);
+        Task<GitStatus> second = _git.GetStatusAsync(_dir);
+        Assert.Same(first, second);
+
+        GitStatus status = await first;
+        Assert.True(status.IsRepo);
+        Assert.Equal(200, status.Files.Count);
+        Assert.All(status.Files, f => Assert.True(f.Untracked));
+
+        // 查询结束后再次调用应发起新一轮查询并返回最新结果
+        GitStatus next = await _git.GetStatusAsync(_dir);
+        Assert.Equal(200, next.Files.Count);
+    }
+
+    [Fact]
+    public async Task GetStatus_DoesNotRewriteIndex()
+    {
+        await InitRepoAsync();
+        Write("a.txt", "one\n");
+        await _git.CommitAsync(_dir, "init", stageAll: true);
+        Write("a.txt", "two\n");
+
+        string indexPath = Path.Combine(_dir, ".git", "index");
+        DateTime before = File.GetLastWriteTimeUtc(indexPath);
+        await Task.Delay(50);
+
+        GitStatus status = await _git.GetStatusAsync(_dir);
+        Assert.Contains(status.Files, f => f.Path == "a.txt" && f.Unstaged);
+        Assert.Equal(before, File.GetLastWriteTimeUtc(indexPath));
+    }
 }

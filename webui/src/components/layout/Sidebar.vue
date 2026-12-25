@@ -8,6 +8,7 @@ import GitPanel from '@/components/git/GitPanel.vue'
 import ClaudeSessionsPanel from '@/components/sessions/ClaudeSessionsPanel.vue'
 import CodexSessionsPanel from '@/components/sessions/CodexSessionsPanel.vue'
 import MakefilePanel from '@/components/make/MakefilePanel.vue'
+import NpmPanel from '@/components/npm/NpmPanel.vue'
 import ClaudeSkillsPanel from '@/components/skills/ClaudeSkillsPanel.vue'
 
 const layout = useLayoutStore()
@@ -97,6 +98,14 @@ onBeforeUnmount(() => {
       </button>
       <button
         class="sidebar-tab"
+        :class="{ active: layout.sidebarTab === 'npm' }"
+        title="npm 脚本（识别并执行 package.json 中的 scripts）"
+        @click="layout.sidebarTab = 'npm'"
+      >
+        <i class="codicon codicon-package"></i>
+      </button>
+      <button
+        class="sidebar-tab"
         :class="{ active: layout.sidebarTab === 'skills' }"
         title="技能（查看 Claude Code 技能内容并同步备份）"
         @click="layout.sidebarTab = 'skills'"
@@ -121,6 +130,11 @@ onBeforeUnmount(() => {
         <MakefilePanel
           v-if="layout.sidebarTab === 'makefile'"
           :key="'make-' + wsId"
+          :workspace-id="wsId"
+        />
+        <NpmPanel
+          v-if="layout.sidebarTab === 'npm'"
+          :key="'npm-' + wsId"
           :workspace-id="wsId"
         />
         <ClaudeSkillsPanel
