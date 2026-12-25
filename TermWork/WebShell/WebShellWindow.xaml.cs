@@ -262,6 +262,9 @@ public partial class WebShellWindow : Window
         return path;
     }
 
+    /// <summary>已运行实例收到再次启动请求：把窗口激活到前台。</summary>
+    public void RequestActivate() => ActivateFromNotification();
+
     /// <summary>已运行实例收到「在燧岚工作台打开」请求：激活窗口并通知前端切换工作空间。</summary>
     public void RequestOpenWorkspace(string path)
     {

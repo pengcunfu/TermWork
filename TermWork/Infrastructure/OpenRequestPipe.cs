@@ -16,7 +16,13 @@ internal static class OpenRequestPipe
     public const int ConnectTimeoutMs = 800;
     public const int AckTimeoutMs = 3000;
 
+    /// <summary>只激活已运行窗口、不打开目录的控制消息（发布版再次启动时使用）。</summary>
+    public const string ActivateMessage = "--activate";
+
     public static string PipeName { get; } = BuildPipeName();
+
+    public static bool IsActivateRequest(string message) =>
+        string.Equals(message, ActivateMessage, StringComparison.Ordinal);
 
     private static string BuildPipeName()
     {
@@ -28,7 +34,12 @@ internal static class OpenRequestPipe
     }
 
     /// <summary>尝试把打开请求发送给已运行的实例；没有实例接收时返回 false。</summary>
-    public static bool TrySend(string path)
+    public static bool TrySend(string path) => TrySendMessage(path);
+
+    /// <summary>尝试唤醒已运行实例的窗口到前台；没有实例接收时返回 false。</summary>
+    public static bool TryActivate() => TrySendMessage(ActivateMessage);
+
+    private static bool TrySendMessage(string message)
     {
         try
         {
@@ -47,7 +58,7 @@ internal static class OpenRequestPipe
                 return false;
             }
 
-            byte[] payload = Encoding.UTF8.GetBytes(path + "\n");
+            byte[] payload = Encoding.UTF8.GetBytes(message + "\n");
             client.Write(payload, 0, payload.Length);
             client.Flush();
 

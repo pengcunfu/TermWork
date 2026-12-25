@@ -1,6 +1,7 @@
 using TermWork.Core;
 using TermWork.Core.Updates;
 using TermWork.Host.Infrastructure;
+using TermWork.Host.WebShell;
 
 namespace TermWork.Host;
 
@@ -17,12 +18,35 @@ public static class Program
 
         string? openPath = StartupArguments.ParseOpenPath(args);
 
-        // 资源管理器右键菜单再次启动时，优先交给已运行的实例打开目录。
-        if (openPath is not null && OpenRequestPipe.TrySend(openPath))
+        // 发布版单实例：已有实例在运行时，把请求交给它（有目录则打开目录，否则激活窗口）后退出。
+        // 开发版（Debug 构建或指向 Vite dev server）不限制多开。
+        SingleInstanceGuard? singleInstance = null;
+        if (!WebShellWindow.IsDevMode)
+        {
+            if (openPath is not null && OpenRequestPipe.TrySend(openPath))
+                return 0;
+            if (!SingleInstanceGuard.TryAcquire(out singleInstance))
+            {
+                if (openPath is null)
+                    OpenRequestPipe.TryActivate();
+                return 0;
+            }
+        }
+        else if (openPath is not null && OpenRequestPipe.TrySend(openPath))
+        {
+            // 开发版不限多实例，但「在燧岚工作台打开」仍优先交给已运行的实例。
             return 0;
+        }
 
-        var app = new App(openPath, StartupArguments.ParseUpdateNotice(args));
-        app.InitializeComponent();
-        return app.Run();
+        try
+        {
+            var app = new App(openPath, StartupArguments.ParseUpdateNotice(args));
+            app.InitializeComponent();
+            return app.Run();
+        }
+        finally
+        {
+            singleInstance?.Dispose();
+        }
     }
 }

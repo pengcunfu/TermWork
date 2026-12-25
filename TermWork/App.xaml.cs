@@ -44,7 +44,11 @@ public partial class App : Application
                 return;
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (MainWindow is WebShellWindow target)
+                if (MainWindow is not WebShellWindow target)
+                    return;
+                if (OpenRequestPipe.IsActivateRequest(path))
+                    target.RequestActivate();
+                else
                     target.RequestOpenWorkspace(path);
             }));
         });
