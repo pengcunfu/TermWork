@@ -20,11 +20,13 @@ public class CodexHookTests
         try
         {
             string hooksPath = CodexHookSetup.EnsureInstalled();
-            Assert.True(CodexHookSetup.UserHooksInstalled);
-            Assert.True(File.Exists(hooksPath));
+            // 自定义数据目录不写用户全局 hooks.json，避免覆盖生产实例的配置
+            Assert.False(CodexHookSetup.UserHooksInstalled);
+            Assert.False(File.Exists(hooksPath));
             Assert.True(File.Exists(CodexHookSetup.ScriptPath));
             Assert.Equal(Path.Combine(codexCfg.Path, "hooks.json"), hooksPath);
 
+            Assert.True(CodexHookSetup.InstallUserHooks());
             using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(hooksPath)))
             {
                 JsonElement hooks = document.RootElement.GetProperty("hooks");
@@ -102,7 +104,7 @@ public class CodexHookTests
     }
 
     [Fact]
-    public void EnsureInstalled_MergesHooksIntoUserHooksJsonIdempotently()
+    public void InstallUserHooks_MergesHooksIntoUserHooksJsonIdempotently()
     {
         using var tmp = new TempDir();
         using var codexCfg = new TempDir();
@@ -118,9 +120,10 @@ public class CodexHookTests
                 """{"custom":true,"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo user-stop"}]}],"UserPromptSubmit":[]}}""");
 
             CodexHookSetup.EnsureInstalled();
-            CodexHookSetup.EnsureInstalled();
+            Assert.True(CodexHookSetup.InstallUserHooks());
+            Assert.True(CodexHookSetup.InstallUserHooks());
 
-            Assert.True(CodexHookSetup.UserHooksInstalled);
+            Assert.True(File.Exists(hooksPath));
             using JsonDocument document = JsonDocument.Parse(File.ReadAllText(hooksPath));
             JsonElement root = document.RootElement;
             Assert.True(root.GetProperty("custom").GetBoolean());
@@ -145,7 +148,7 @@ public class CodexHookTests
     }
 
     [Fact]
-    public void EnsureInstalled_PreservesInvalidHooksJsonAndReportsNotInstalled()
+    public void InstallUserHooks_PreservesInvalidHooksJsonAndReportsFailure()
     {
         using var tmp = new TempDir();
         using var codexCfg = new TempDir();
@@ -160,8 +163,8 @@ public class CodexHookTests
             File.WriteAllText(hooksPath, invalid);
 
             CodexHookSetup.EnsureInstalled();
-
             Assert.False(CodexHookSetup.UserHooksInstalled);
+            Assert.False(CodexHookSetup.InstallUserHooks());
             Assert.Equal(invalid, File.ReadAllText(hooksPath));
         }
         finally

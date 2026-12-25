@@ -132,9 +132,17 @@ exit 0
         Directory.CreateDirectory(EventsDirectory);
         WriteIfChanged(ScriptPath, HookScript);
         WriteIfChanged(SettingsPath, BuildSettingsJson());
-        UserHooksInstalled = TryInstallUserHooks();
+        // 自定义数据目录（测试 / 便携 / 多实例隔离）不改动用户全局设置，
+        // 避免覆盖生产实例的 hooks；宿主会通过 --settings 注入本实例的 settings.json 作为兜底。
+        UserHooksInstalled = !AppPaths.HasCustomUserDataDirectory && TryInstallUserHooks();
         return SettingsPath;
     }
+
+    /// <summary>
+    /// 把 TermWork 的 hooks 合并进用户全局设置（~/.claude/settings.json）。
+    /// 仅在默认数据目录下由 EnsureInstalled 自动调用；自定义数据目录或测试可直接调用。
+    /// </summary>
+    public static bool InstallUserHooks() => TryInstallUserHooks();
 
     private static string BuildSettingsJson()
     {

@@ -20,6 +20,10 @@ public static class AppPaths
         }
     }
 
+    /// <summary>是否用 TERMWORK_DATA_DIR 覆盖了默认用户数据目录（测试 / 便携 / 多实例隔离）。</summary>
+    public static bool HasCustomUserDataDirectory =>
+        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("TERMWORK_DATA_DIR"));
+
     public static string LocalDataDirectory => Path.Combine(UserDataDirectory, "AppData");
 
     public static string WorkspacesFile => Path.Combine(UserDataDirectory, "workspaces.json");

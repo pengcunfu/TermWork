@@ -8,10 +8,10 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>TermWork.Host</RootNamespace>
     <AssemblyName>TermWork</AssemblyName>
-    <Version>1.2.7</Version>
-    <AssemblyVersion>1.2.7.0</AssemblyVersion>
-    <FileVersion>1.2.7.0</FileVersion>
-    <InformationalVersion>1.2.7</InformationalVersion>
+    <Version>1.2.8</Version>
+    <AssemblyVersion>1.2.8.0</AssemblyVersion>
+    <FileVersion>1.2.8.0</FileVersion>
+    <InformationalVersion>1.2.8</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>燧岚工作台</Product>
     <AssemblyTitle>燧岚工作台</AssemblyTitle>

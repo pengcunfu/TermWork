@@ -22,6 +22,9 @@ public class ClaudeHookTests
             string settingsPath = ClaudeHookSetup.EnsureInstalled();
             Assert.True(File.Exists(settingsPath));
             Assert.True(File.Exists(ClaudeHookSetup.ScriptPath));
+            // 自定义数据目录不写用户全局设置，避免覆盖生产实例的 hooks
+            Assert.False(ClaudeHookSetup.UserHooksInstalled);
+            Assert.False(File.Exists(Path.Combine(claudeCfg.Path, "settings.json")));
 
             using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(settingsPath)))
             {
@@ -109,7 +112,7 @@ public class ClaudeHookTests
     }
 
     [Fact]
-    public void EnsureInstalled_MergesHooksIntoUserSettingsIdempotently()
+    public void InstallUserHooks_MergesHooksIntoUserSettingsIdempotently()
     {
         using var tmp = new TempDir();
         using var claudeCfg = new TempDir();
@@ -125,9 +128,8 @@ public class ClaudeHookTests
                 """{"theme":"dark","hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"echo user-hook"}]}]}}""");
 
             ClaudeHookSetup.EnsureInstalled();
-            ClaudeHookSetup.EnsureInstalled();
-
-            Assert.True(ClaudeHookSetup.UserHooksInstalled);
+            Assert.True(ClaudeHookSetup.InstallUserHooks());
+            Assert.True(ClaudeHookSetup.InstallUserHooks());
             using JsonDocument document = JsonDocument.Parse(File.ReadAllText(userSettings));
             JsonElement root = document.RootElement;
             Assert.Equal("dark", root.GetProperty("theme").GetString());

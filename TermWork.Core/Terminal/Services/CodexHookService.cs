@@ -126,9 +126,16 @@ exit 0
         Directory.CreateDirectory(HookDirectory);
         Directory.CreateDirectory(EventsDirectory);
         WriteIfChanged(ScriptPath, HookScript);
-        UserHooksInstalled = TryInstallUserHooks();
+        // 自定义数据目录（测试 / 便携 / 多实例隔离）不改动用户全局 hooks.json，避免覆盖生产实例的配置。
+        UserHooksInstalled = !AppPaths.HasCustomUserDataDirectory && TryInstallUserHooks();
         return UserHooksPath;
     }
+
+    /// <summary>
+    /// 把 TermWork 的 hooks 合并进用户全局 hooks.json（~/.codex/hooks.json）。
+    /// 仅在默认数据目录下由 EnsureInstalled 自动调用；自定义数据目录或测试可直接调用。
+    /// </summary>
+    public static bool InstallUserHooks() => TryInstallUserHooks();
 
     private static bool TryInstallUserHooks()
     {
