@@ -107,12 +107,17 @@ function onRowClick(event: MouseEvent, entry: FileEntry) {
 
 const rows = ref<{ entry: FileEntry; depth: number }[]>([])
 
+/** 设置中配置的隐藏目录名（小写），只过滤目录条目，默认为空不隐藏。 */
+const hiddenDirSet = computed(() => new Set(layout.hiddenDirs.map((name) => name.toLowerCase())))
+
 function rebuildRows() {
   const out: { entry: FileEntry; depth: number }[] = []
+  const hidden = hiddenDirSet.value
   const walk = (dir: string, depth: number) => {
     const listing = listings[dir]
     if (!listing) return
     for (const entry of listing.entries) {
+      if (entry.isDir && hidden.has(entry.name.toLowerCase())) continue
       out.push({ entry, depth })
       if (entry.isDir && expanded[entry.path]) walk(entry.path, depth + 1)
     }
@@ -131,6 +136,10 @@ function rebuildRows() {
 watch([listings, expanded], rebuildRows, { deep: true })
 watch(
   () => Object.keys(listings).map((k) => listings[k].loaded).join(','),
+  rebuildRows,
+)
+watch(
+  () => layout.hiddenDirs.join('\n'),
   rebuildRows,
 )
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useAppStore } from '@/stores/app'
-import { useLayoutStore } from '@/stores/layout'
+import { useLayoutStore, parseHiddenDirs } from '@/stores/layout'
 import { useUpdateStore } from '@/stores/update'
 
 const props = defineProps<{ modelValue: boolean }>()
@@ -11,16 +11,23 @@ const app = useAppStore()
 const layout = useLayoutStore()
 const update = useUpdateStore()
 
-type SettingsCategory = 'appearance' | 'editor' | 'update' | 'about'
+type SettingsCategory = 'appearance' | 'files' | 'editor' | 'update' | 'about'
 
 const categories: { key: SettingsCategory; label: string; icon: string }[] = [
   { key: 'appearance', label: '外观', icon: 'M12 3a9 9 0 1 0 9 9c0-.8-.7-1.5-1.5-1.5H17a2 2 0 0 1-2-2V6.5C15 5.1 13.9 3 12 3Z' },
+  { key: 'files', label: '文件', icon: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z' },
   { key: 'editor', label: '编辑器', icon: 'M4 6h16M4 12h10M4 18h13' },
   { key: 'update', label: '更新', icon: 'M12 4v10m0 0-4-4m4 4 4-4M5 19h14' },
   { key: 'about', label: '关于', icon: 'M12 8h.01M11 12h1v5h1M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z' },
 ]
 
 const activeCategory = ref<SettingsCategory>('appearance')
+const hiddenDirsText = ref(layout.hiddenDirs.join(', '))
+
+function commitHiddenDirs() {
+  layout.setHiddenDirs(parseHiddenDirs(hiddenDirsText.value))
+  hiddenDirsText.value = layout.hiddenDirs.join(', ')
+}
 
 const updateDesc = computed(() => {
   if (update.checking) return '正在获取最新版本信息…'
@@ -36,7 +43,12 @@ const updateDesc = computed(() => {
 watch(
   () => props.modelValue,
   (open) => {
-    if (open && !update.checkedOnce && !update.checking && !update.downloading) {
+    if (!open) {
+      commitHiddenDirs()
+      return
+    }
+    hiddenDirsText.value = layout.hiddenDirs.join(', ')
+    if (!update.checkedOnce && !update.checking && !update.downloading) {
       void update.check(true)
     }
   },
@@ -119,6 +131,27 @@ function close() {
                 列表
               </button>
             </div>
+          </div>
+        </template>
+
+        <template v-else-if="activeCategory === 'files'">
+          <div class="section-title">文件</div>
+          <div class="setting-row column">
+            <div class="setting-text">
+              <div class="setting-label">隐藏目录</div>
+              <div class="setting-desc">
+                资源管理器中按目录名隐藏这些文件夹，多个用逗号或空格分隔；留空则不隐藏任何目录
+              </div>
+            </div>
+            <input
+              v-model="hiddenDirsText"
+              class="text-input"
+              type="text"
+              placeholder="例如 node_modules, .git, dist"
+              spellcheck="false"
+              @change="commitHiddenDirs"
+              @keydown.enter.prevent="commitHiddenDirs"
+            />
           </div>
         </template>
 
@@ -320,6 +353,29 @@ function close() {
 }
 .setting-text {
   min-width: 0;
+}
+.setting-row.column {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.text-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 12.5px;
+  outline: none;
+  box-sizing: border-box;
+}
+.text-input:focus {
+  border-color: var(--accent);
+}
+.text-input::placeholder {
+  color: var(--text-muted);
 }
 .setting-label {
   font-size: 13px;

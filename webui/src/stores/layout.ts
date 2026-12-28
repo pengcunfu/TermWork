@@ -6,12 +6,50 @@ const RAIL_MODE_KEY = 'termwork.workspaceRailMode'
 const GIT_QUICK_DIFF_KEY = 'termwork.git.quickDiff'
 const GIT_BLAME_KEY = 'termwork.git.blame'
 const RAIL_WIDTH_KEY = 'termwork.workspaceRailWidth'
+const HIDDEN_DIRS_KEY = 'termwork.hiddenDirs'
 
 const RAIL_WIDTH_DEFAULT = 170
 const RAIL_WIDTH_MIN = 120
 const RAIL_WIDTH_MAX = 480
 
 export type WorkspaceRailMode = 'icons' | 'list'
+
+/** 解析隐藏目录设置：支持逗号、分号、空格、换行分隔，忽略空项并按不区分大小写去重。 */
+export function parseHiddenDirs(text: string): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const part of (text ?? '').split(/[\s,，;；]+/)) {
+    const name = part.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push(name)
+  }
+  return result
+}
+
+function loadStoredHiddenDirs(): string[] {
+  try {
+    const raw = localStorage.getItem(HIDDEN_DIRS_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    if (Array.isArray(parsed)) {
+      return parseHiddenDirs(parsed.filter((item): item is string => typeof item === 'string').join('\n'))
+    }
+    return []
+  } catch {
+    return []
+  }
+}
+
+function storeHiddenDirs(dirs: string[]) {
+  try {
+    localStorage.setItem(HIDDEN_DIRS_KEY, JSON.stringify(dirs))
+  } catch {
+    // 无痕/受限环境下忽略
+  }
+}
 
 function loadStoredRailWidth(): number {
   try {
@@ -94,6 +132,8 @@ export const useLayoutStore = defineStore('layout', {
     workspaceRailMode: loadStoredRailMode(),
     gitQuickDiff: loadStoredFlag(GIT_QUICK_DIFF_KEY, true),
     gitBlame: loadStoredFlag(GIT_BLAME_KEY, true),
+    /** 文件树中按名称隐藏的目录，默认为空（不隐藏任何目录）。 */
+    hiddenDirs: loadStoredHiddenDirs(),
     /** 当前活动编辑器光标行的 Blame 文本，由编辑器同步给底部状态栏显示。 */
     statusBlame: '',
   }),
@@ -151,6 +191,11 @@ export const useLayoutStore = defineStore('layout', {
     },
     setStatusBlame(text: string) {
       this.statusBlame = text
+    },
+    setHiddenDirs(dirs: string[]) {
+      const normalized = parseHiddenDirs(dirs.join('\n'))
+      this.hiddenDirs = normalized
+      storeHiddenDirs(normalized)
     },
   },
 })
