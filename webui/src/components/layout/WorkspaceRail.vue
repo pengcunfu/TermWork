@@ -542,12 +542,22 @@ async function moveToRoot() {
   }
 }
 
-function openMenu(event: MouseEvent, ws: Workspace) {
+const menuEl = ref<HTMLElement | null>(null)
+
+async function openMenu(event: MouseEvent, ws: Workspace) {
   hideHover()
-  menu.visible = true
   menu.x = event.clientX
   menu.y = event.clientY
   menu.workspaceId = ws.id
+  menu.visible = true
+  await nextTick()
+  const el = menuEl.value
+  if (!el || menu.workspaceId !== ws.id) return
+  const margin = 4
+  const width = el.offsetWidth
+  const height = el.offsetHeight
+  menu.x = Math.max(margin, Math.min(menu.x, window.innerWidth - width - margin))
+  menu.y = Math.max(margin, Math.min(menu.y, window.innerHeight - height - margin))
 }
 
 function closeMenu() {
@@ -920,7 +930,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="menu.visible" class="ctx-menu" :style="{ left: menu.x + 'px', top: menu.y + 'px' }" @mousedown.stop>
+    <div v-if="menu.visible" ref="menuEl" class="ctx-menu" :style="{ left: menu.x + 'px', top: menu.y + 'px' }" @mousedown.stop>
       <button @click="openIconEditor">设置图标</button>
       <button @click="startRename">{{ menuWs?.isCategory ? '重命名分类' : '重命名' }}</button>
       <template v-if="!menuWs?.isCategory">

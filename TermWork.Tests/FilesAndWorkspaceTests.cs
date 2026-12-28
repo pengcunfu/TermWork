@@ -147,7 +147,7 @@ public class WorkspaceFileServiceTests
     }
 
     [Fact]
-    public void List_SortsDirsFirstAndIgnoresHeavyDirs()
+    public void List_SortsDirsFirstAndShowsAllDirs()
     {
         using var tmp = new TempDir();
         Directory.CreateDirectory(Path.Combine(tmp.Path, "src"));
@@ -158,7 +158,7 @@ public class WorkspaceFileServiceTests
 
         var service = new WorkspaceFileService();
         DirectoryListing listing = service.List(tmp.Path, "");
-        Assert.Equal(["src", "A.cs", "b.txt"], listing.Entries.Select(e => e.Name).ToArray());
+        Assert.Equal([".git", "node_modules", "src", "A.cs", "b.txt"], listing.Entries.Select(e => e.Name).ToArray());
         Assert.True(listing.Entries[0].IsDir);
     }
 

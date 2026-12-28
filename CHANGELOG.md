@@ -2,6 +2,12 @@
 
 本文件记录 TermWork（燧岚工作台）的用户可见变更。格式参考 Keep a Changelog；版本号与根目录 `VERSION`、`TermWork/TermWork.csproj` 保持一致（`make verify` 校验）。每次程序更新都必须在此记录本次实际变更。
 
+## [1.2.9] - 2026-12-28
+
+### 修复
+
+- 资源管理器文件树不再自动隐藏 `.git`、`node_modules`、`dist`、`build`、`bin`、`obj` 等目录，工作空间内的文件夹和文件全部原样展示
+
 ## [1.2.8] - 2026-12-25
 
 ### 新增

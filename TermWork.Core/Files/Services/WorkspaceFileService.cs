@@ -9,6 +9,10 @@ public sealed class WorkspaceFileService
     public const int MaxTextBytes = 2 * 1024 * 1024;
     public const int MaxListEntries = 1000;
 
+    /// <summary>
+    /// 依赖与构建目录名，仅供文件监听与图标扫描跳过使用；
+    /// 文件树列表不再过滤这些目录，所有条目都会原样展示。
+    /// </summary>
     public static readonly HashSet<string> IgnoredNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ".git", "node_modules", "dist", "build", ".next", ".nuxt", ".venv", "venv",
@@ -56,8 +60,6 @@ public sealed class WorkspaceFileService
         foreach (string full in Directory.EnumerateFileSystemEntries(dir))
         {
             string name = Path.GetFileName(full);
-            if (IgnoredNames.Contains(name))
-                continue;
             bool isDir;
             long size = 0;
             string kind;
