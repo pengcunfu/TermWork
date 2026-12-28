@@ -6,7 +6,7 @@ import type { FileEntry, GitFileChange } from '@/bridge/contracts'
 import { useFilesStore } from '@/stores/files'
 import { useGitStore } from '@/stores/git'
 import { useWorkspacesStore } from '@/stores/workspaces'
-import { dirname, gitStatusLetter } from '@/utils/format'
+import { dirname, gitStatusLabel, gitStatusLetter } from '@/utils/format'
 import { resolveFileIcon, type FileIcon } from '@/utils/fileIcons'
 import { useLayoutStore } from '@/stores/layout'
 import ContextMenu, { type ContextMenuItem } from '@/components/common/ContextMenu.vue'
@@ -664,10 +664,10 @@ function fileIcon(entry: FileEntry): FileIcon {
 
 // ---------------- Git 状态着色 ----------------
 
-const gitStatusMap = computed<Map<string, GitFileChange>>(() => {
-  const map = new Map<string, GitFileChange>()
+/** 把仓库根相对路径映射成工作空间相对路径；工作空间不在仓库范围内时返回 null。 */
+const repoPathMapper = computed<((path: string) => string | null) | null>(() => {
   const status = git.byWorkspace[props.workspaceId]?.status
-  if (!status?.isRepo) return map
+  if (!status?.isRepo) return null
   const normalize = (value: string) => value.replace(/\\/g, '/').replace(/\/+$/, '')
   const wsPath = normalize(workspaces.workspaces.find((w) => w.id === props.workspaceId)?.path ?? '')
   const repoRoot = normalize(status.repoRoot ?? '')
@@ -680,45 +680,83 @@ const gitStatusMap = computed<Map<string, GitFileChange>>(() => {
       prepend = repoRoot.slice(wsPath.length + 1) + '/'
     }
   }
-  for (const change of status.files) {
-    let path = normalize(change.path)
+  return (value: string) => {
+    let path = normalize(value)
     if (prefix) {
-      if (!path.toLowerCase().startsWith(prefix.toLowerCase())) continue
+      if (!path.toLowerCase().startsWith(prefix.toLowerCase())) return null
       path = path.slice(prefix.length)
     } else if (prepend) {
       path = prepend + path
     }
-    map.set(path, change)
+    return path
+  }
+})
+
+const gitStatusMap = computed<Map<string, GitFileChange>>(() => {
+  const map = new Map<string, GitFileChange>()
+  const mapper = repoPathMapper.value
+  if (!mapper) return map
+  const status = git.byWorkspace[props.workspaceId]?.status
+  for (const change of status?.files ?? []) {
+    const path = mapper(change.path)
+    if (path !== null) map.set(path, change)
   }
   return map
 })
 
-const dirGitChanged = computed<Set<string>>(() => {
-  const dirs = new Set<string>()
-  for (const path of gitStatusMap.value.keys()) {
-    let index = path.lastIndexOf('/')
-    while (index > 0) {
-      const dir = path.slice(0, index)
-      if (dirs.has(dir)) break
-      dirs.add(dir)
-      index = path.lastIndexOf('/', index - 1)
-    }
+/** 被 .gitignore 忽略的路径集合（工作空间相对路径）；其子项通过祖先匹配一并置灰。 */
+const gitIgnoredSet = computed<Set<string>>(() => {
+  const set = new Set<string>()
+  const mapper = repoPathMapper.value
+  if (!mapper) return set
+  const status = git.byWorkspace[props.workspaceId]?.status
+  for (const raw of status?.ignoredPaths ?? []) {
+    const path = mapper(raw)
+    if (path) set.add(path)
   }
-  return dirs
+  return set
 })
+
+function isGitIgnored(path: string): boolean {
+  const set = gitIgnoredSet.value
+  if (set.size === 0) return false
+  let current = path
+  for (;;) {
+    if (set.has(current)) return true
+    const index = current.lastIndexOf('/')
+    if (index < 0) return false
+    current = current.slice(0, index)
+  }
+}
 
 interface GitRowState {
   code: string
   cls: string
   isDir: boolean
+  label: string
+  rank: number
 }
 
-function rowGitState(entry: FileEntry): GitRowState | null {
-  if (entry.isDir) {
-    return dirGitChanged.value.has(entry.path) ? { code: '', cls: 'git-dir-changed', isDir: true } : null
+function gitRank(code: string): number {
+  switch (code) {
+    case '!':
+      return 6
+    case 'D':
+      return 5
+    case 'M':
+      return 4
+    case 'R':
+    case 'C':
+      return 3
+    case 'A':
+    case 'U':
+      return 2
+    default:
+      return 1
   }
-  const change = gitStatusMap.value.get(entry.path)
-  if (!change) return null
+}
+
+function stateFromChange(change: GitFileChange): GitRowState {
   const raw = change.conflicted
     ? '!'
     : change.untracked
@@ -737,7 +775,48 @@ function rowGitState(entry: FileEntry): GitRowState | null {
           : code === '!'
             ? 'git-conflict'
             : 'git-modified'
-  return { code, cls, isDir: false }
+  const label = change.conflicted ? '冲突' : change.untracked ? '未跟踪' : gitStatusLabel(code)
+  return { code, cls, isDir: false, label, rank: gitRank(code) }
+}
+
+function ignoredState(isDir: boolean): GitRowState {
+  return { code: '', cls: 'git-ignored', isDir, label: '已被 Git 忽略', rank: 0 }
+}
+
+/** 目录聚合状态：取子项中优先级最高的 Git 状态（冲突 > 删除 > 修改 > 重命名 > 新增/未跟踪）。 */
+const dirGitState = computed<Map<string, GitRowState>>(() => {
+  const result = new Map<string, GitRowState>()
+  for (const [path, change] of gitStatusMap.value) {
+    const state = stateFromChange(change)
+    let index = path.lastIndexOf('/')
+    while (index > 0) {
+      const dir = path.slice(0, index)
+      const existing = result.get(dir)
+      if (!existing || state.rank > existing.rank) {
+        result.set(dir, { ...state, isDir: true, label: `包含${state.label}的文件` })
+      }
+      index = path.lastIndexOf('/', index - 1)
+    }
+  }
+  return result
+})
+
+function rowGitState(entry: FileEntry): GitRowState | null {
+  if (entry.isDir) {
+    const dirState = dirGitState.value.get(entry.path)
+    if (dirState) return dirState
+    if (isGitIgnored(entry.path)) return ignoredState(true)
+    return null
+  }
+  const change = gitStatusMap.value.get(entry.path)
+  if (change) return stateFromChange(change)
+  if (isGitIgnored(entry.path)) return ignoredState(false)
+  return null
+}
+
+function rowTitle(entry: FileEntry): string {
+  const state = rowGitState(entry)
+  return state?.cls === 'git-ignored' ? `${entry.path}\n已被 Git 忽略` : entry.path
 }
 
 function ensureGitStatus() {
@@ -822,7 +901,7 @@ onBeforeUnmount(() => {
           rowGitState(row.entry)?.cls ?? '',
         ]"
         :style="{ paddingLeft: 8 + row.depth * 14 + 'px' }"
-        :title="row.entry.path"
+        :title="rowTitle(row.entry)"
         draggable="true"
         @click="onRowClick($event, row.entry)"
         @contextmenu.prevent.stop="openEntryMenu($event, row.entry)"
@@ -840,11 +919,11 @@ onBeforeUnmount(() => {
         <span v-else class="file-icon" :style="{ color: fileIcon(row.entry).color }">{{ fileIcon(row.entry).char }}</span>
         <span class="row-name ellipsis">{{ row.entry.name }}</span>
         <span
-          v-if="rowGitState(row.entry)"
+          v-if="rowGitState(row.entry)?.code"
           class="git-badge"
           :class="rowGitState(row.entry)!.cls"
-          :title="rowGitState(row.entry)!.isDir ? '目录包含 Git 变更' : 'Git 状态'"
-        >{{ rowGitState(row.entry)!.isDir ? '•' : rowGitState(row.entry)!.code }}</span>
+          :title="rowGitState(row.entry)!.label"
+        >{{ rowGitState(row.entry)!.code }}</span>
       </div>
     </div>
 
@@ -979,8 +1058,12 @@ onBeforeUnmount(() => {
 .tree-row.git-conflict .row-name {
   color: var(--red-text);
 }
-.git-badge.git-dir-changed {
+.tree-row.git-ignored .row-name {
   color: var(--text-muted);
+}
+.tree-row.git-ignored .file-icon,
+.tree-row.git-ignored .chevron {
+  opacity: 0.55;
 }
 .tree-error {
   color: var(--red-text);

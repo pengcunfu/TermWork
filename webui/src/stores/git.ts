@@ -125,6 +125,12 @@ function sameGitStatus(a: GitStatus | null, b: GitStatus): boolean {
       return false
     }
   }
+  const ai = a.ignoredPaths ?? []
+  const bi = b.ignoredPaths ?? []
+  if (ai.length !== bi.length) return false
+  for (let i = 0; i < ai.length; i++) {
+    if (ai[i] !== bi[i]) return false
+  }
   return true
 }
 

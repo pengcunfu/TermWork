@@ -74,6 +74,14 @@ public class GitStatusParserTests
     }
 
     [Fact]
+    public void Parse_IgnoredPaths()
+    {
+        var status = GitStatusParser.Parse("? keep.txt\0! foo.log\0! ignored_dir/\0! dist/assets\0");
+        Assert.Single(status.Files);
+        Assert.Equal(["foo.log", "ignored_dir", "dist/assets"], status.IgnoredPaths);
+    }
+
+    [Fact]
     public void Parse_EmptyIsEmptyRepo()
     {
         var status = GitStatusParser.Parse("");

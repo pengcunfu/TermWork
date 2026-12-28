@@ -103,6 +103,8 @@ export interface GitStatus {
   ahead: number
   behind: number
   files: GitFileChange[]
+  /** 被 .gitignore 忽略的未跟踪路径（相对仓库根目录，目录不带末尾斜杠）。 */
+  ignoredPaths?: string[]
   operation?: GitOperationKind
   operationDetail?: string
   mergeMessage?: string

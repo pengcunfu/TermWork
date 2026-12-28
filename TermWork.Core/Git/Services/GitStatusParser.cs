@@ -65,6 +65,10 @@ public static class GitStatusParser
                     Untracked = true,
                 });
             }
+            else if (type == '!' && token.Length > 2 && token[1] == ' ')
+            {
+                status.IgnoredPaths.Add(token[2..].TrimEnd('/'));
+            }
         }
         return status;
     }

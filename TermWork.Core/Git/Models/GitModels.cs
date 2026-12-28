@@ -27,6 +27,8 @@ public sealed class GitStatus
     public int Ahead { get; set; }
     public int Behind { get; set; }
     public List<GitFileChange> Files { get; set; } = [];
+    /// <summary>被 .gitignore 忽略的未跟踪路径（相对仓库根目录，目录不带末尾斜杠）。</summary>
+    public List<string> IgnoredPaths { get; set; } = [];
     /// <summary>进行中的 Git 操作：merge / rebase / cherry-pick / revert / bisect；空字符串表示空闲。</summary>
     public string Operation { get; set; } = "";
     /// <summary>操作附加说明，例如 rebase 的 "2/5" 或变基目标分支。</summary>

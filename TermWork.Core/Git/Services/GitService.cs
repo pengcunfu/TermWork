@@ -186,7 +186,7 @@ public sealed class GitService
             // 也避免每次轮询都触发文件监听从而形成刷新风暴
             GitCliResult status = await GitCli.RunAsync(
                 repoRoot,
-                ["--no-optional-locks", "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"],
+                ["--no-optional-locks", "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--ignored=matching"],
                 timeoutMs: 15000).ConfigureAwait(false);
             if (!status.Success)
                 return new GitStatus { IsRepo = true, RepoRoot = repoRoot, Error = CleanMessage(status) };
