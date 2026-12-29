@@ -1,11 +1,13 @@
 import { defineStore } from 'pinia'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { rpc } from '@/bridge/rpc'
 import { base64ToBytes } from '@/utils/base64'
 import type { TerminalSessionInfo } from '@/bridge/contracts'
 import { isClaudeCommand } from '@/utils/claude'
 import { isCodexCommand } from '@/utils/codex'
 import { useWorkspacesStore } from './workspaces'
+import { useLayoutStore } from './layout'
+import { useTerminalHistoryStore, type TerminalHistoryEntry } from './terminalHistory'
 
 export type ClaudeState = 'running' | 'attention' | 'done'
 
@@ -52,6 +54,8 @@ export interface TerminalTab {
   id: string
   title: string
   root: PaneNode
+  /** 最后一次被查看的时间（毫秒时间戳），空闲回收据此判断。 */
+  lastActiveAt: number
 }
 
 export interface WorkspaceTerminals {
@@ -157,6 +161,11 @@ function walkLeaves(node: PaneNode, visit: (leaf: PaneLeaf) => void) {
     walkLeaves(node.first, visit)
     walkLeaves(node.second, visit)
   }
+}
+
+function countLeaves(node: PaneNode): number {
+  if (node.type === 'leaf') return 1
+  return countLeaves(node.first) + countLeaves(node.second)
 }
 
 function findLeafIdBySession(node: PaneNode, sessionId: string): string | null {
@@ -682,7 +691,7 @@ export const useTerminalsStore = defineStore('terminals', {
       state.started = true
       const leaf = makeLeaf(opts)
       const title = opts?.title || (opts?.command ? opts.command.split(/\s+/)[0] : '终端')
-      const tab: TerminalTab = { id: newId(), title, root: leaf }
+      const tab: TerminalTab = { id: newId(), title, root: leaf, lastActiveAt: Date.now() }
       state.tabs.push(tab)
       state.activeTabId = tab.id
       return tab.id
@@ -876,7 +885,12 @@ export const useTerminalsStore = defineStore('terminals', {
       const index = state.tabs.findIndex((t) => t.id === tabId)
       if (index < 0) return ''
       const source = state.tabs[index]
-      const tab: TerminalTab = { id: newId(), title: source.title, root: cloneNode(source.root) }
+      const tab: TerminalTab = {
+        id: newId(),
+        title: source.title,
+        root: cloneNode(source.root),
+        lastActiveAt: Date.now(),
+      }
       state.tabs.splice(index + 1, 0, tab)
       state.activeTabId = tab.id
       return tab.id
@@ -895,7 +909,23 @@ export const useTerminalsStore = defineStore('terminals', {
 
     setActiveTab(wsId: string, tabId: string) {
       const state = this.byWorkspace[wsId]
-      if (state) state.activeTabId = tabId
+      if (state) {
+        state.activeTabId = tabId
+        const tab = state.tabs.find((t) => t.id === tabId)
+        if (tab) tab.lastActiveAt = Date.now()
+      }
+    },
+
+    /** 刷新标签的最后查看时间（标签可见 / 被点击时调用）。 */
+    touchTab(wsId: string, tabId: string) {
+      const tab = this.byWorkspace[wsId]?.tabs.find((t) => t.id === tabId)
+      if (tab) tab.lastActiveAt = Date.now()
+    },
+
+    /** 刷新工作空间当前标签的最后查看时间（切换工作空间、停留查看时调用）。 */
+    touchActiveTab(wsId: string) {
+      const tab = this.activeTab(wsId)
+      if (tab) tab.lastActiveAt = Date.now()
     },
 
     renameTab(wsId: string, tabId: string, title: string) {
@@ -1033,6 +1063,91 @@ export const useTerminalsStore = defineStore('terminals', {
       this.mounted = this.mounted.filter((id) => id !== wsId)
     },
 
+    /**
+     * 回收空闲终端：超过设定时间未被查看、且没有任何窗格在运行任务的标签会被关闭会话
+     * 并移入「历史终端」，以释放 ConPTY 进程与 xterm 实例占用的内存。
+     * 当前可见的标签、有任务运行的标签、仍在启动中的标签不会被回收。
+     */
+    async reclaimIdleTabs(): Promise<number> {
+      const layout = useLayoutStore()
+      if (!layout.autoReclaimTerminals) return 0
+      const timeoutMs = layout.terminalReclaimMinutes * 60_000
+      await this.refreshRunningTasks()
+      const workspaces = useWorkspacesStore()
+      const history = useTerminalHistoryStore()
+      const now = Date.now()
+      let reclaimed = 0
+      for (const [wsId, state] of Object.entries(this.byWorkspace)) {
+        if (state.tabs.length === 0) continue
+        const ws = workspaces.workspaces.find((w) => w.id === wsId)
+        if (!ws || ws.isCategory) continue
+        const visibleTabId = workspaces.activeId === wsId ? this.activeTab(wsId)?.id : undefined
+        const toReclaim: TerminalTab[] = []
+        for (const tab of state.tabs) {
+          if (tab.id === visibleTabId) continue
+          if (now - (tab.lastActiveAt || 0) < timeoutMs) continue
+          let blocked = false
+          walkLeaves(tab.root, (leaf) => {
+            if (leaf.status === 'pending') blocked = true
+            else if (leafIsActive(leaf, this.busySessions)) blocked = true
+          })
+          if (!blocked) toReclaim.push(tab)
+        }
+        if (toReclaim.length === 0) continue
+        const removing = new Set(toReclaim.map((tab) => tab.id))
+        for (const tab of toReclaim) {
+          const entry: TerminalHistoryEntry = {
+            id: newId(),
+            workspaceId: wsId,
+            workspaceName: ws.name,
+            title: tab.title || '终端',
+            root: serializeNode(tab.root),
+            paneCount: countLeaves(tab.root),
+            agentKind: agentKindOfNode(tab.root),
+            lastActiveAt: tab.lastActiveAt || now,
+            reclaimedAt: now,
+          }
+          walkLeaves(tab.root, (leaf) => {
+            if (!leaf.sessionId) return
+            pendingData.delete(leaf.sessionId)
+            void rpc.invoke('terminal.close', { sessionId: leaf.sessionId }).catch(() => {})
+          })
+          history.add(entry)
+        }
+        const activeIndex = state.tabs.findIndex((t) => t.id === state.activeTabId)
+        const activeRemoved = removing.has(state.activeTabId)
+        state.tabs = state.tabs.filter((t) => !removing.has(t.id))
+        if (activeRemoved || !state.tabs.some((t) => t.id === state.activeTabId)) {
+          const next = state.tabs[Math.min(Math.max(activeIndex, 0), state.tabs.length - 1)]
+          state.activeTabId = next?.id ?? ''
+        }
+        // 整个工作空间的终端都被回收后，再次切换回来时按默认配置重新打开一个终端
+        if (state.tabs.length === 0) state.started = false
+        reclaimed += removing.size
+      }
+      if (reclaimed > 0) {
+        ElMessage.info(`已回收 ${reclaimed} 个空闲终端，可在侧栏「历史终端」中恢复`)
+      }
+      return reclaimed
+    },
+
+    /** 从历史终端恢复一个标签：按原分屏结构与启动命令重建，Claude / Codex 自动接回原会话。 */
+    restoreHistoryEntry(entry: TerminalHistoryEntry): string {
+      const state = this.ensure(entry.workspaceId)
+      state.started = true
+      const root = deserializeNode(entry.root)
+      const tab: TerminalTab = {
+        id: newId(),
+        title: entry.title || '终端',
+        root,
+        lastActiveAt: Date.now(),
+      }
+      state.tabs.push(tab)
+      state.activeTabId = tab.id
+      this.setFocusedPane(entry.workspaceId, this.firstLeafId(entry.workspaceId))
+      return tab.id
+    },
+
     serializeWorkspace(wsId: string): SerializedWorkspaceTerminals | undefined {
       const state = this.byWorkspace[wsId]
       if (!state || !state.started) return undefined
@@ -1046,9 +1161,15 @@ export const useTerminalsStore = defineStore('terminals', {
     restoreWorkspace(wsId: string, data: SerializedWorkspaceTerminals | undefined) {
       if (!data || !Array.isArray(data.tabs)) return
       const tabs: TerminalTab[] = []
+      const now = Date.now()
       for (const tab of data.tabs) {
         try {
-          tabs.push({ id: tab.id || newId(), title: tab.title || '终端', root: deserializeNode(tab.root) })
+          tabs.push({
+            id: tab.id || newId(),
+            title: tab.title || '终端',
+            root: deserializeNode(tab.root),
+            lastActiveAt: now,
+          })
         } catch {
           // 损坏的标签忽略
         }

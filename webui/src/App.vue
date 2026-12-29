@@ -62,6 +62,7 @@ async function activateWorkspace(id: string) {
   } catch {
     // 单个文件恢复失败不影响整体
   }
+  terminals.touchActiveTab(id)
   const g = git.ensure(id)
   void git.refresh(id, g.status != null)
   terminals.acknowledgeVisible(id)
@@ -141,6 +142,7 @@ let disposeWindowResize: (() => void) | null = null
 let closePromptOpen = false
 let runningTasksTimer: number | undefined
 let pathStatusTimer: number | undefined
+let idleReclaimTimer: number | undefined
 /** 前端尚未完成初始化时收到的打开目录请求，就绪后再处理。 */
 const pendingOpenPaths: string[] = []
 
@@ -236,6 +238,9 @@ onMounted(async () => {
   runningTasksTimer = window.setInterval(() => {
     void terminals.refreshRunningTasks()
   }, 1200)
+  idleReclaimTimer = window.setInterval(() => {
+    void terminals.reclaimIdleTabs()
+  }, 30000)
   pathStatusTimer = window.setInterval(() => {
     void workspaces.refreshPathStatus()
   }, 5000)
@@ -314,9 +319,11 @@ onMounted(async () => {
                 ? 'makefile'
                 : session.layout.sidebarTab === 'npm'
                   ? 'npm'
-                  : session.layout.sidebarTab === 'skills'
-                    ? 'skills'
-                    : 'files'
+                  : session.layout.sidebarTab === 'history'
+                    ? 'history'
+                    : session.layout.sidebarTab === 'skills'
+                      ? 'skills'
+                      : 'files'
       if (typeof session.layout.editorVisible === 'boolean') layout.editorVisible = session.layout.editorVisible
       if (typeof session.layout.wordWrap === 'boolean') layout.setWordWrap(session.layout.wordWrap)
       if (session.layout.theme === 'light' || session.layout.theme === 'dark') layout.applyTheme(session.layout.theme)
@@ -361,6 +368,10 @@ onBeforeUnmount(() => {
   if (pathStatusTimer !== undefined) {
     window.clearInterval(pathStatusTimer)
     pathStatusTimer = undefined
+  }
+  if (idleReclaimTimer !== undefined) {
+    window.clearInterval(idleReclaimTimer)
+    idleReclaimTimer = undefined
   }
   window.removeEventListener('keydown', onGlobalKeyDown, true)
   window.removeEventListener('focus', onWindowFocus)

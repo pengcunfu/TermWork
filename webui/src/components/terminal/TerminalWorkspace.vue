@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import {
   agentKindOfNode,
@@ -256,6 +256,26 @@ function onTabsWheel(event: WheelEvent) {
   event.preventDefault()
   el.scrollLeft += delta
 }
+
+// 记录标签最后查看时间：切换标签 / 切换工作空间以及停留查看期间持续刷新，
+// 空闲回收只回收超过设定时间没有被查看的标签
+let touchTimer = 0
+function touchVisibleTab() {
+  if (workspaces.activeId !== props.workspaceId) return
+  const tab = activeTab.value
+  if (tab) terminals.touchTab(props.workspaceId, tab.id)
+}
+watch(
+  () => [workspaces.activeId, activeTab.value?.id, tabs.value.length] as const,
+  () => touchVisibleTab(),
+  { immediate: true },
+)
+onMounted(() => {
+  touchTimer = window.setInterval(touchVisibleTab, 20000)
+})
+onBeforeUnmount(() => {
+  if (touchTimer) window.clearInterval(touchTimer)
+})
 
 // 切换标签 / 关闭标签后，让激活标签滚入可视区
 watch(

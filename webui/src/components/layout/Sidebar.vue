@@ -9,6 +9,7 @@ import ClaudeSessionsPanel from '@/components/sessions/ClaudeSessionsPanel.vue'
 import CodexSessionsPanel from '@/components/sessions/CodexSessionsPanel.vue'
 import MakefilePanel from '@/components/make/MakefilePanel.vue'
 import NpmPanel from '@/components/npm/NpmPanel.vue'
+import TerminalHistoryPanel from '@/components/terminal/TerminalHistoryPanel.vue'
 import ClaudeSkillsPanel from '@/components/skills/ClaudeSkillsPanel.vue'
 
 const layout = useLayoutStore()
@@ -106,6 +107,14 @@ onBeforeUnmount(() => {
       </button>
       <button
         class="sidebar-tab"
+        :class="{ active: layout.sidebarTab === 'history' }"
+        title="历史终端（回收后的终端可在此恢复）"
+        @click="layout.sidebarTab = 'history'"
+      >
+        <i class="codicon codicon-history"></i>
+      </button>
+      <button
+        class="sidebar-tab"
         :class="{ active: layout.sidebarTab === 'skills' }"
         title="技能（查看 Claude Code 技能内容并同步备份）"
         @click="layout.sidebarTab = 'skills'"
@@ -135,6 +144,11 @@ onBeforeUnmount(() => {
         <NpmPanel
           v-if="layout.sidebarTab === 'npm'"
           :key="'npm-' + wsId"
+          :workspace-id="wsId"
+        />
+        <TerminalHistoryPanel
+          v-if="layout.sidebarTab === 'history'"
+          :key="'history-' + wsId"
           :workspace-id="wsId"
         />
         <ClaudeSkillsPanel

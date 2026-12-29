@@ -7,6 +7,12 @@ const GIT_QUICK_DIFF_KEY = 'termwork.git.quickDiff'
 const GIT_BLAME_KEY = 'termwork.git.blame'
 const RAIL_WIDTH_KEY = 'termwork.workspaceRailWidth'
 const HIDDEN_DIRS_KEY = 'termwork.hiddenDirs'
+const AUTO_RECLAIM_KEY = 'termwork.autoReclaimTerminals'
+const RECLAIM_MINUTES_KEY = 'termwork.terminalReclaimMinutes'
+
+export const RECLAIM_MINUTES_DEFAULT = 10
+export const RECLAIM_MINUTES_MIN = 1
+export const RECLAIM_MINUTES_MAX = 1440
 
 const RAIL_WIDTH_DEFAULT = 170
 const RAIL_WIDTH_MIN = 120
@@ -101,6 +107,24 @@ function storeWordWrap(value: boolean) {
   }
 }
 
+function loadStoredReclaimMinutes(): number {
+  try {
+    const raw = Number(localStorage.getItem(RECLAIM_MINUTES_KEY))
+    if (!Number.isFinite(raw) || raw <= 0) return RECLAIM_MINUTES_DEFAULT
+    return Math.min(RECLAIM_MINUTES_MAX, Math.max(RECLAIM_MINUTES_MIN, Math.round(raw)))
+  } catch {
+    return RECLAIM_MINUTES_DEFAULT
+  }
+}
+
+function storeReclaimMinutes(minutes: number) {
+  try {
+    localStorage.setItem(RECLAIM_MINUTES_KEY, String(minutes))
+  } catch {
+    // 无痕/受限环境下忽略
+  }
+}
+
 function loadStoredFlag(key: string, fallback: boolean): boolean {
   try {
     const raw = localStorage.getItem(key)
@@ -125,7 +149,15 @@ export const useLayoutStore = defineStore('layout', {
     editorWidth: 520,
     workspaceRailWidth: loadStoredRailWidth(),
     sidebarCollapsed: false,
-    sidebarTab: 'files' as 'files' | 'git' | 'sessions' | 'codex' | 'makefile' | 'npm' | 'skills',
+    sidebarTab: 'files' as
+      | 'files'
+      | 'git'
+      | 'sessions'
+      | 'codex'
+      | 'makefile'
+      | 'npm'
+      | 'history'
+      | 'skills',
     editorVisible: true,
     theme: loadStoredTheme() as ThemeMode,
     wordWrap: loadStoredWordWrap(),
@@ -136,6 +168,10 @@ export const useLayoutStore = defineStore('layout', {
     hiddenDirs: loadStoredHiddenDirs(),
     /** 当前活动编辑器光标行的 Blame 文本，由编辑器同步给底部状态栏显示。 */
     statusBlame: '',
+    /** 是否自动回收长时间未查看且没有任务运行的终端。 */
+    autoReclaimTerminals: loadStoredFlag(AUTO_RECLAIM_KEY, true),
+    /** 终端空闲多久（分钟）后允许回收。 */
+    terminalReclaimMinutes: loadStoredReclaimMinutes(),
   }),
   actions: {
     setSidebarWidth(width: number) {
@@ -196,6 +232,19 @@ export const useLayoutStore = defineStore('layout', {
       const normalized = parseHiddenDirs(dirs.join('\n'))
       this.hiddenDirs = normalized
       storeHiddenDirs(normalized)
+    },
+    setAutoReclaimTerminals(value: boolean) {
+      this.autoReclaimTerminals = value
+      storeStoredFlag(AUTO_RECLAIM_KEY, value)
+    },
+    toggleAutoReclaimTerminals() {
+      this.setAutoReclaimTerminals(!this.autoReclaimTerminals)
+    },
+    setTerminalReclaimMinutes(minutes: number) {
+      if (!Number.isFinite(minutes)) return
+      const clamped = Math.min(RECLAIM_MINUTES_MAX, Math.max(RECLAIM_MINUTES_MIN, Math.round(minutes)))
+      this.terminalReclaimMinutes = clamped
+      storeReclaimMinutes(clamped)
     },
   },
 })
