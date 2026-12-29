@@ -1,6 +1,6 @@
 # AGENTS.md
 
-给在本仓库工作的 AI 编码助手（Claude Code / Cursor / Codex 等）的说明。写代码前先读本页。
+给在本仓库工作的 AI 编码助手（Claude Code / Cursor 等）的说明。写代码前先读本页。
 
 ## 项目
 

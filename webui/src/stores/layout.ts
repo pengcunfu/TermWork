@@ -153,7 +153,6 @@ export const useLayoutStore = defineStore('layout', {
       | 'files'
       | 'git'
       | 'sessions'
-      | 'codex'
       | 'makefile'
       | 'npm'
       | 'history'

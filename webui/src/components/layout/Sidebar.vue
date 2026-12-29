@@ -6,7 +6,6 @@ import { useGitStore } from '@/stores/git'
 import FileTree from '@/components/files/FileTree.vue'
 import GitPanel from '@/components/git/GitPanel.vue'
 import ClaudeSessionsPanel from '@/components/sessions/ClaudeSessionsPanel.vue'
-import CodexSessionsPanel from '@/components/sessions/CodexSessionsPanel.vue'
 import MakefilePanel from '@/components/make/MakefilePanel.vue'
 import NpmPanel from '@/components/npm/NpmPanel.vue'
 import TerminalHistoryPanel from '@/components/terminal/TerminalHistoryPanel.vue'
@@ -83,14 +82,6 @@ onBeforeUnmount(() => {
       </button>
       <button
         class="sidebar-tab"
-        :class="{ active: layout.sidebarTab === 'codex' }"
-        title="Codex 会话（管理 Codex 会话）"
-        @click="layout.sidebarTab = 'codex'"
-      >
-        <i class="codicon codicon-hubot"></i>
-      </button>
-      <button
-        class="sidebar-tab"
         :class="{ active: layout.sidebarTab === 'makefile' }"
         title="Makefile（识别并执行 Makefile 中的命令）"
         @click="layout.sidebarTab = 'makefile'"
@@ -129,11 +120,6 @@ onBeforeUnmount(() => {
         <ClaudeSessionsPanel
           v-if="layout.sidebarTab === 'sessions'"
           :key="'sessions-' + wsId"
-          :workspace-id="wsId"
-        />
-        <CodexSessionsPanel
-          v-if="layout.sidebarTab === 'codex'"
-          :key="'codex-' + wsId"
           :workspace-id="wsId"
         />
         <MakefilePanel

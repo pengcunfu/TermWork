@@ -6,7 +6,7 @@
 [![.NET](https://img.shields.io/badge/.NET-10-512bd4)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![Vue](https://img.shields.io/badge/Vue-3-42b883)](https://vuejs.org/)
 
-Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 ConPTY 终端、文件浏览与预览编辑、Git 日常操作收进同一个轻量桌面窗口。特别适合同时开多个项目的 Claude Code / Codex——应用只管理终端，不干预 CLI 本身。
+Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 ConPTY 终端、文件浏览与预览编辑、Git 日常操作收进同一个轻量桌面窗口。特别适合同时开多个项目的 Claude Code——应用只管理终端，不干预 CLI 本身。
 
 [下载最新版](https://github.com/pengcunfu/TermWork/releases/latest) · [问题反馈](https://github.com/pengcunfu/TermWork/issues) · [更新日志](CHANGELOG.md)
 
@@ -16,7 +16,7 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 
 - **工作空间**：把任意项目文件夹登记为工作空间，左侧竖条一键切换；支持重命名、排序、移除（不删除磁盘文件）、修改路径
 - **子工作区树**：可为父工作空间挂接独立工作目录，形成多级树形结构，父级可折叠展开；拖拽调整顺序或移动归属，子工作区拥有自己的终端、文件、Git、会话与技能配置
-- **多种布局**：图标栏与列表布局自由切换，支持图片图标、拖拽排序、悬停信息卡片（路径、分支、变更数、Claude / Codex 状态等）
+- **多种布局**：图标栏与列表布局自由切换，支持图片图标、拖拽排序、悬停信息卡片（路径、分支、变更数、Claude 状态等）
 
 ### 终端
 
@@ -33,13 +33,6 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 - **状态提醒**：通过 Claude 用户设置中的 hooks 感知任意终端里的 Claude Code，窗格、标签与工作空间栏实时显示「运行中 / 需要确认 / 已完成」；窗口不在前台或终端不可见时，还会闪烁任务栏、播放提示音并弹出 Windows 系统通知，点击通知跳转到对应终端
 - **会话管理**：侧栏「会话」页签读取 `~/.claude/projects` 中的会话记录，按当前工作空间列出 VS Code / 终端里产生的 Claude Code 会话，支持搜索、一键在 TermWork 终端继续（`claude --resume`）、复制会话 ID 与删除
 - **技能面板**：扫描用户级 `~/.claude/skills` 与项目级 `.claude/skills` 中的 Claude Code 技能，可直接编辑技能文件并支持 Markdown 与媒体预览，用户级技能目录实时镜像备份到工作台数据目录并支持恢复
-
-### Codex 集成
-
-- **一键 Codex**：工具栏「Codex」按钮直接在工作空间根目录拉起 `codex`；启动时自动追加 `--dangerously-bypass-hook-trust`，让 TermWork 写入 `~/.codex/hooks.json` 的状态上报 hooks 直接生效
-- **会话续接**：不自行指定会话 id，由 Codex hooks 上报真实 session id，应用重启 / 异常退出后自动用 `codex resume <id>` 接回原会话；旧会话无 id 时退化为 `codex resume --last`
-- **状态提醒**：通过 Codex hooks 感知 Codex 运行状态，窗格、标签与工作空间栏实时显示「运行中 / 需要确认 / 已完成」；窗口不在前台或终端不可见时闪烁任务栏、播放提示音并弹出 Windows 系统通知，点击通知跳转到对应终端
-- **会话管理**：侧栏「Codex」页签读取 `~/.codex/sessions` 中的 rollout 记录，按当前工作空间列出终端 / 桌面端产生的 Codex 会话，支持搜索、一键在 TermWork 终端继续（`codex resume`）、复制会话 ID 与删除
 
 ### 文件与编辑
 

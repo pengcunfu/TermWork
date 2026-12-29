@@ -1,5 +1,4 @@
 using TermWork.Core.Claude.Services;
-using TermWork.Core.Codex.Services;
 using TermWork.Core.Files.Services;
 using TermWork.Core.Git.Services;
 using TermWork.Core.Makefiles.Services;
@@ -22,7 +21,6 @@ public static class CoreServices
     public static SessionStore Session { get; private set; } = null!;
     public static WindowStateStore WindowStates { get; private set; } = null!;
     public static ClaudeSessionService ClaudeSessions { get; private set; } = null!;
-    public static CodexSessionService CodexSessions { get; private set; } = null!;
     public static ClaudeSkillService ClaudeSkills { get; private set; } = null!;
     public static MakefileService Makefiles { get; private set; } = null!;
     public static NpmService Npm { get; private set; } = null!;
@@ -32,7 +30,6 @@ public static class CoreServices
     {
         AppPaths.EnsureDirectories();
         ClaudeHookSetup.EnsureInstalled();
-        CodexHookSetup.EnsureInstalled();
         Workspaces = new WorkspaceService();
         Terminals = new TerminalManager();
         Files = new WorkspaceFileService();
@@ -41,7 +38,6 @@ public static class CoreServices
         Session = new SessionStore();
         WindowStates = new WindowStateStore();
         ClaudeSessions = new ClaudeSessionService();
-        CodexSessions = new CodexSessionService();
         ClaudeSkills = new ClaudeSkillService();
         Makefiles = new MakefileService();
         Npm = new NpmService();

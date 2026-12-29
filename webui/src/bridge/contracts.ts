@@ -312,20 +312,6 @@ export interface ClaudeSessionInfo {
   sizeBytes: number
 }
 
-export interface CodexSessionInfo {
-  sessionId: string
-  title: string
-  prompt?: string
-  branch?: string
-  /** 入口程序：codex-tui / codex_exec / Codex Desktop 等。 */
-  originator?: string
-  /** 会话来源：cli / exec / vscode 等。 */
-  source?: string
-  /** 最近更新时间（UTC，ISO 8601）。 */
-  updatedAt: string
-  sizeBytes: number
-}
-
 export interface MakefileTargetInfo {
   name: string
   description?: string
@@ -426,8 +412,6 @@ export interface AppInfo {
   shells: ShellInfo[]
   /** TermWork 生成的 Claude Code hooks 配置路径，启动 claude 时通过 --settings 注入。 */
   claudeHooksSettings?: string
-  /** Codex hooks 是否已写入 ~/.codex/hooks.json，为 true 时启动 codex 追加信任绕过参数。 */
-  codexHooksInstalled?: boolean
   /** 开发模式：Debug 构建（make run）或加载前端 dev server 时为 true，界面显示开发标识。 */
   devMode?: boolean
   /** 命令行 --open 传入、等待打开的目录（仅 app.ready 返回一次）。 */
@@ -730,9 +714,6 @@ export interface Api {
   'claudeSessions.list': { params: { workspaceId: string }; result: { sessions: ClaudeSessionInfo[] } }
   'claudeSessions.delete': { params: { workspaceId: string; sessionId: string }; result: { ok: boolean } }
 
-  'codexSessions.list': { params: { workspaceId: string }; result: { sessions: CodexSessionInfo[] } }
-  'codexSessions.delete': { params: { workspaceId: string; sessionId: string }; result: { ok: boolean } }
-
   'makefile.list': { params: { workspaceId: string }; result: MakefileInfo }
   'npm.list': { params: { workspaceId: string }; result: NpmInfo }
 
@@ -788,15 +769,6 @@ export interface EventMap {
     timestamp?: number
     /** Claude Code 真实会话 id（来自 hooks 载荷），用于持久化后续接。 */
     claudeSessionId?: string
-  }
-  'codex.status': {
-    sessionId: string
-    state: 'running' | 'attention' | 'done' | 'clear' | 'session'
-    message?: string
-    notificationType?: string
-    timestamp?: number
-    /** Codex 真实会话 id（来自 hooks 载荷），用于持久化后续接。 */
-    codexSessionId?: string
   }
   /** 宿主接管外部文件拖放：拖拽经过窗口时上报视口坐标（CSS 像素），由页面定位所在终端窗格。 */
   'terminal.externalDragOver': { x: number; y: number }

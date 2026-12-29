@@ -4,7 +4,6 @@ import { rpc } from '@/bridge/rpc'
 import { base64ToBytes } from '@/utils/base64'
 import type { TerminalSessionInfo } from '@/bridge/contracts'
 import { isClaudeCommand } from '@/utils/claude'
-import { isCodexCommand } from '@/utils/codex'
 import { useWorkspacesStore } from './workspaces'
 import { useLayoutStore } from './layout'
 import { useTerminalHistoryStore, type TerminalHistoryEntry } from './terminalHistory'
@@ -22,18 +21,12 @@ export interface PaneLeaf {
   title?: string
   /** Claude Code 真实会话 id：由 hooks 上报后记录，恢复/重启都用 --resume 接回。 */
   claudeSessionId?: string
-  /** Codex 真实会话 id：由 hooks 上报后记录，恢复/重启都用 codex resume 接回。 */
-  codexSessionId?: string
-  /** 从 session.json 恢复的终端（用于旧会话没有 id 时退化为 --continue / resume --last）。 */
+  /** 从 session.json 恢复的终端（用于旧会话没有 id 时退化为 --continue）。 */
   restored?: boolean
   /** Claude Code 运行状态：由 hooks 上报，非 Claude 终端为空。 */
   claudeState?: ClaudeState
   claudeMessage?: string
   claudeUpdatedAt?: number
-  /** Codex 运行状态：由 hooks 上报，非 Codex 终端为空。 */
-  codexState?: ClaudeState
-  codexMessage?: string
-  codexUpdatedAt?: number
   status: 'pending' | 'running' | 'exited' | 'error'
   exitCode?: number
   error?: string
@@ -72,7 +65,6 @@ export interface SerializedLeaf {
   command?: string
   title?: string
   claudeSessionId?: string
-  codexSessionId?: string
 }
 export interface SerializedSplit {
   type: 'split'
@@ -137,7 +129,6 @@ function makeLeaf(opts?: {
   command?: string
   title?: string
   claudeSessionId?: string
-  codexSessionId?: string
   restored?: boolean
   historyId?: string
 }): PaneLeaf {
@@ -149,7 +140,6 @@ function makeLeaf(opts?: {
     command: opts?.command,
     title: opts?.title,
     claudeSessionId: opts?.claudeSessionId,
-    codexSessionId: opts?.codexSessionId,
     restored: opts?.restored,
     status: 'pending',
   }
@@ -191,24 +181,17 @@ export function claudeStateOfNode(node: PaneNode | undefined): ClaudeState | und
   return nodeState((leaf) => leaf.claudeState, node)
 }
 
-/** 汇总一个节点（标签 / 工作空间）的 Codex 状态，优先级同 Claude。 */
-export function codexStateOfNode(node: PaneNode | undefined): ClaudeState | undefined {
-  return nodeState((leaf) => leaf.codexState, node)
-}
+export type AgentKind = 'claude'
 
-export type AgentKind = 'claude' | 'codex'
-
-/** 单个窗格对应的 AI 助手类型：启动命令是 claude / codex，或 hooks 已上报过对应会话。 */
+/** 单个窗格对应的 AI 助手类型：启动命令是 claude，或 hooks 已上报过会话。 */
 function leafAgentKind(leaf: PaneLeaf): AgentKind | undefined {
   if (isClaudeCommand(leaf.command)) return 'claude'
-  if (isCodexCommand(leaf.command)) return 'codex'
   if (leaf.claudeSessionId || leaf.claudeState) return 'claude'
-  if (leaf.codexSessionId || leaf.codexState) return 'codex'
   return undefined
 }
 
 function leafAgentRank(leaf: PaneLeaf): number {
-  const state = leaf.codexState ?? leaf.claudeState
+  const state = leaf.claudeState
   if (state === 'attention') return 3
   if (state === 'running') return 2
   if (state === 'done') return 1
@@ -217,7 +200,7 @@ function leafAgentRank(leaf: PaneLeaf): number {
 
 /**
  * 汇总一个节点（标签 / 工作空间）正在运行的 AI 助手类型。
- * 分屏里同时存在 Claude 与 Codex 时取状态更活跃、更新时间更晚的那个。
+ * 分屏里存在多个 Claude 窗格时取状态更活跃、更新时间更晚的那个。
  */
 export function agentKindOfNode(node: PaneNode | undefined): AgentKind | undefined {
   if (!node) return undefined
@@ -228,7 +211,7 @@ export function agentKindOfNode(node: PaneNode | undefined): AgentKind | undefin
     const kind = leafAgentKind(leaf)
     if (!kind) return
     const rank = leafAgentRank(leaf)
-    const time = (kind === 'claude' ? leaf.claudeUpdatedAt : leaf.codexUpdatedAt) ?? 0
+    const time = leaf.claudeUpdatedAt ?? 0
     if (rank > bestRank || (rank === bestRank && time >= bestTime)) {
       result = kind
       bestRank = rank
@@ -247,7 +230,6 @@ function serializeNode(node: PaneNode): SerializedNode {
       command: node.command,
       title: node.title,
       claudeSessionId: node.claudeSessionId,
-      codexSessionId: node.codexSessionId,
     }
   }
   return {
@@ -262,27 +244,16 @@ function serializeNode(node: PaneNode): SerializedNode {
 function deserializeNode(node: SerializedNode): PaneNode {
   if (node.type === 'leaf') {
     // 应用重启后不恢复普通命令行：避免 make 目标、启动命令等被再次执行。
-    // Claude / Codex 终端例外：保留命令以便用 --resume / resume 接回原会话，不会重复执行；
-    // 用户手输 claude / codex 的普通终端只要记录过真实会话 id，也按对应终端恢复。
+    // Claude Code 终端例外：保留命令以便用 --resume 接回原会话，不会重复执行；
+    // 用户手输 claude 的普通终端只要记录过真实会话 id，也按 Claude Code 终端恢复。
     const commandIsClaude = isClaudeCommand(node.command)
-    const commandIsCodex = isCodexCommand(node.command)
-    const isClaude = commandIsClaude || (!commandIsCodex && !!node.claudeSessionId)
-    const isCodex = commandIsCodex || (!commandIsClaude && !isClaude && !!node.codexSessionId)
-    const command = isClaude
-      ? commandIsClaude
-        ? node.command
-        : 'claude'
-      : isCodex
-        ? commandIsCodex
-          ? node.command
-          : 'codex'
-        : undefined
+    const isClaude = commandIsClaude || !!node.claudeSessionId
+    const command = isClaude ? (commandIsClaude ? node.command : 'claude') : undefined
     return makeLeaf({
       shellId: node.shellId,
       command,
       title: node.title,
       claudeSessionId: isClaude ? node.claudeSessionId : undefined,
-      codexSessionId: isCodex ? node.codexSessionId : undefined,
       restored: true,
       historyId: typeof node.historyId === 'string' && node.historyId ? node.historyId : undefined,
     })
@@ -298,31 +269,21 @@ function deserializeNode(node: SerializedNode): PaneNode {
 }
 
 /**
- * 窗格是否由 AI 助手 hooks 接管状态：hooks 上报过状态或时间戳，说明当前运行着 Claude / Codex。
+ * 窗格是否由 Claude Code hooks 接管状态：hooks 上报过状态或时间戳，说明当前运行着 Claude Code。
  * 助手进程在等待输入时也会一直存活（后端探测到的子进程数为 2），因此这类窗格不能再用
  * 后端 busy 判断是否在跑任务，否则回答结束后关闭终端仍会误报「正在运行」。
  */
 function leafManagedByAgent(leaf: PaneLeaf): boolean {
-  return (
-    leaf.claudeState !== undefined ||
-    leaf.claudeUpdatedAt !== undefined ||
-    leaf.codexState !== undefined ||
-    leaf.codexUpdatedAt !== undefined
-  )
+  return leaf.claudeState !== undefined || leaf.claudeUpdatedAt !== undefined
 }
 
 /**
- * 窗格是否正在运行任务：Claude / Codex 处于运行中 / 待确认状态；普通终端以
+ * 窗格是否正在运行任务：Claude Code 处于运行中 / 待确认状态；普通终端以
  * 后端探测到的子进程为准；已由 hooks 接管且处于空闲（已完成 / 已确认 / 等待输入）的助手窗格不算。
  * 仅停在 shell 提示符的空闲终端不算正在运行。
  */
 function leafIsActive(leaf: PaneLeaf, busySessions: Record<string, boolean>): boolean {
-  if (
-    leaf.claudeState === 'running' ||
-    leaf.claudeState === 'attention' ||
-    leaf.codexState === 'running' ||
-    leaf.codexState === 'attention'
-  ) {
+  if (leaf.claudeState === 'running' || leaf.claudeState === 'attention') {
     return true
   }
   if (leafManagedByAgent(leaf)) return false
@@ -402,18 +363,6 @@ export const useTerminalsStore = defineStore('terminals', {
       }
       return result
     },
-    workspaceCodexState: (state) => (wsId: string): ClaudeState | undefined => {
-      const ws = state.byWorkspace[wsId]
-      if (!ws) return undefined
-      let result: ClaudeState | undefined
-      for (const tab of ws.tabs) {
-        const tabState = codexStateOfNode(tab.root)
-        if (tabState === 'attention') return 'attention'
-        if (tabState === 'running') result = 'running'
-        else if (tabState === 'done' && !result) result = 'done'
-      }
-      return result
-    },
     /** 所有工作空间中有任务正在运行的终端窗格数量。 */
     runningCount: (state) => {
       let count = 0
@@ -465,9 +414,6 @@ export const useTerminalsStore = defineStore('terminals', {
       rpc.on('claude.status', ({ sessionId, state, message, notificationType, timestamp, claudeSessionId }) => {
         this.applyClaudeStatus(sessionId, state, message, notificationType, timestamp, claudeSessionId)
       })
-      rpc.on('codex.status', ({ sessionId, state, message, notificationType, timestamp, codexSessionId }) => {
-        this.applyCodexStatus(sessionId, state, message, notificationType, timestamp, codexSessionId)
-      })
     },
 
     applyClaudeStatus(
@@ -496,10 +442,6 @@ export const useTerminalsStore = defineStore('terminals', {
       // 真实会话 id 由 Claude hooks 上报（SessionStart 等事件都会携带），优先于时间戳校验绑定
       if (claudeSessionId && targetLeaf.claudeSessionId !== claudeSessionId) {
         targetLeaf.claudeSessionId = claudeSessionId
-        targetLeaf.codexSessionId = undefined
-        targetLeaf.codexState = undefined
-        targetLeaf.codexMessage = undefined
-        targetLeaf.codexUpdatedAt = undefined
       }
       // SessionStart 仅用于绑定会话 id，不改变运行状态；记录时间戳表示该窗格已由 hooks 接管（等待输入）
       if (state === 'session') {
@@ -508,8 +450,6 @@ export const useTerminalsStore = defineStore('terminals', {
         }
         return
       }
-      targetLeaf.codexState = undefined
-      targetLeaf.codexMessage = undefined
       // 异步 hook 的落盘顺序可能与事件顺序不一致，按时间戳丢弃过期事件
       if (timestamp && targetLeaf.claudeUpdatedAt && timestamp < targetLeaf.claudeUpdatedAt) return
       if (timestamp) targetLeaf.claudeUpdatedAt = timestamp
@@ -546,79 +486,6 @@ export const useTerminalsStore = defineStore('terminals', {
       void rpc.invoke('window.notify', { kind: state, title, body, sessionId }).catch(() => {})
     },
 
-    applyCodexStatus(
-      sessionId: string,
-      state: 'running' | 'attention' | 'done' | 'clear' | 'session',
-      message?: string,
-      notificationType?: string,
-      timestamp?: number,
-      codexSessionId?: string,
-    ) {
-      let targetWs = ''
-      let targetTab: TerminalTab | undefined
-      let targetLeaf: PaneLeaf | undefined
-      for (const [wsId, ws] of Object.entries(this.byWorkspace)) {
-        for (const tab of ws.tabs) {
-          walkLeaves(tab.root, (leaf) => {
-            if (leaf.sessionId === sessionId) {
-              targetWs = wsId
-              targetTab = tab
-              targetLeaf = leaf
-            }
-          })
-        }
-      }
-      if (!targetLeaf) return
-      // 真实会话 id 由 Codex hooks 上报，优先于时间戳校验绑定
-      if (codexSessionId && targetLeaf.codexSessionId !== codexSessionId) {
-        targetLeaf.codexSessionId = codexSessionId
-        targetLeaf.claudeSessionId = undefined
-        targetLeaf.claudeState = undefined
-        targetLeaf.claudeMessage = undefined
-        targetLeaf.claudeUpdatedAt = undefined
-      }
-      if (state === 'session') {
-        if (timestamp && (!targetLeaf.codexUpdatedAt || timestamp > targetLeaf.codexUpdatedAt)) {
-          targetLeaf.codexUpdatedAt = timestamp
-        }
-        return
-      }
-      targetLeaf.claudeState = undefined
-      targetLeaf.claudeMessage = undefined
-      if (timestamp && targetLeaf.codexUpdatedAt && timestamp < targetLeaf.codexUpdatedAt) return
-      if (timestamp) targetLeaf.codexUpdatedAt = timestamp
-      if (state === 'clear') {
-        targetLeaf.codexState = undefined
-        targetLeaf.codexMessage = undefined
-        // 助手进程已退出，交还给后端子进程探测
-        targetLeaf.codexUpdatedAt = undefined
-        return
-      }
-      const previous = targetLeaf.codexState
-      const displayMessage =
-        state === 'attention' && notificationType === 'permission_request' && message
-          ? `请求使用工具：${message}`
-          : message
-      targetLeaf.codexState = state
-      targetLeaf.codexMessage = state === 'running' ? undefined : displayMessage || undefined
-      if (state === 'running' || previous === state) return
-
-      const workspaces = useWorkspacesStore()
-      const visible =
-        targetWs === workspaces.activeId &&
-        this.activeTab(targetWs)?.id === targetTab?.id &&
-        document.hasFocus()
-      if (visible) return
-
-      const ws = workspaces.workspaces.find((w) => w.id === targetWs)
-      const paneName = targetLeaf.title || targetLeaf.command || 'Codex'
-      const title = state === 'attention' ? 'Codex 需要确认' : 'Codex 运行完成'
-      const body = displayMessage
-        ? `${paneName}：${displayMessage}`
-        : `${ws?.name ? `${ws.name} · ` : ''}${paneName}`
-      void rpc.invoke('window.notify', { kind: state, title, body, sessionId }).catch(() => {})
-    },
-
     /** 按终端会话 id 定位所在的窗格，供系统通知点击后跳转。 */
     locateSession(sessionId: string): { wsId: string; tabId: string; paneId: string } | null {
       for (const [wsId, ws] of Object.entries(this.byWorkspace)) {
@@ -638,10 +505,6 @@ export const useTerminalsStore = defineStore('terminals', {
               leaf.claudeState = undefined
               leaf.claudeMessage = undefined
             }
-            if (leaf.id === paneId && (leaf.codexState === 'attention' || leaf.codexState === 'done')) {
-              leaf.codexState = undefined
-              leaf.codexMessage = undefined
-            }
           })
         }
       }
@@ -654,10 +517,6 @@ export const useTerminalsStore = defineStore('terminals', {
         if (leaf.claudeState === 'attention' || leaf.claudeState === 'done') {
           leaf.claudeState = undefined
           leaf.claudeMessage = undefined
-        }
-        if (leaf.codexState === 'attention' || leaf.codexState === 'done') {
-          leaf.codexState = undefined
-          leaf.codexMessage = undefined
         }
       })
     },
@@ -974,9 +833,6 @@ export const useTerminalsStore = defineStore('terminals', {
               leaf.claudeState = undefined
               leaf.claudeMessage = undefined
               leaf.claudeUpdatedAt = undefined
-              leaf.codexState = undefined
-              leaf.codexMessage = undefined
-              leaf.codexUpdatedAt = undefined
               if (!leaf.title) leaf.title = info.title
             }
           })
@@ -1014,9 +870,6 @@ export const useTerminalsStore = defineStore('terminals', {
             leaf.claudeState = undefined
             leaf.claudeMessage = undefined
             leaf.claudeUpdatedAt = undefined
-            leaf.codexState = undefined
-            leaf.codexMessage = undefined
-            leaf.codexUpdatedAt = undefined
           }
         })
       }
@@ -1032,9 +885,6 @@ export const useTerminalsStore = defineStore('terminals', {
               leaf.claudeState = undefined
               leaf.claudeMessage = undefined
               leaf.claudeUpdatedAt = undefined
-              leaf.codexState = undefined
-              leaf.codexMessage = undefined
-              leaf.codexUpdatedAt = undefined
             }
           })
         }
@@ -1161,7 +1011,7 @@ export const useTerminalsStore = defineStore('terminals', {
       return reclaimed
     },
 
-    /** 从历史终端恢复一个标签：按原分屏结构与启动命令重建，Claude / Codex 自动接回原会话。 */
+    /** 从历史终端恢复一个标签：按原分屏结构与启动命令重建，Claude Code 自动接回原会话。 */
     restoreHistoryEntry(entry: TerminalHistoryEntry): string {
       const state = this.ensure(entry.workspaceId)
       state.started = true

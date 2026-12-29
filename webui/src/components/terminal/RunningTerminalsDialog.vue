@@ -17,7 +17,7 @@ const emit = defineEmits<{
 const terminals = useTerminalsStore()
 const workspaces = useWorkspacesStore()
 
-/** 状态筛选维度；普通终端（没有 Claude / Codex 状态上报）归入「运行中」。 */
+/** 状态筛选维度；普通终端（没有 Claude 状态上报）归入「运行中」。 */
 type StateFilter = 'all' | 'running' | 'attention' | 'done'
 
 const STATE_FILTERS: { key: StateFilter; label: string }[] = [
@@ -49,8 +49,6 @@ interface RunningTerminal {
   paneTitle: string
   claudeState?: ClaudeState
   claudeMessage?: string
-  codexState?: ClaudeState
-  codexMessage?: string
   current: boolean
 }
 
@@ -86,8 +84,6 @@ const allItems = computed<RunningTerminal[]>(() => {
           paneTitle: leaf.title || leaf.command || shell?.name || '终端',
           claudeState: leaf.claudeState,
           claudeMessage: leaf.claudeMessage,
-          codexState: leaf.codexState,
-          codexMessage: leaf.codexMessage,
           current: ws.id === workspaces.activeId && tab.id === activeTabId,
         })
       })
@@ -108,7 +104,7 @@ function claudeLabel(state: ClaudeState): string {
 }
 
 function itemState(item: RunningTerminal): ClaudeState | undefined {
-  return item.codexState ?? item.claudeState
+  return item.claudeState
 }
 
 /** 筛选归属：没有状态上报的普通终端按「运行中」算。 */
@@ -137,7 +133,7 @@ const activeFilterLabel = computed(
 )
 
 function itemMessage(item: RunningTerminal): string | undefined {
-  return item.codexState ? item.codexMessage : item.claudeMessage
+  return item.claudeMessage
 }
 
 function itemStateLabel(item: RunningTerminal): string {

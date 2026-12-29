@@ -195,9 +195,6 @@ const hoverTerminalTabs = computed(() => terminals.byWorkspace[hover.workspaceId
 const hoverClaudeState = computed(() =>
   hoverWs.value ? terminals.workspaceClaudeState(hoverWs.value.id) : undefined,
 )
-const hoverCodexState = computed(() =>
-  hoverWs.value ? terminals.workspaceCodexState(hoverWs.value.id) : undefined,
-)
 
 const colorPresets = [
   '#4c8dff', '#3fb950', '#d29922', '#a371f7',
@@ -350,21 +347,8 @@ function claudeLabel(wsId: string): string {
   }
 }
 
-function codexLabel(wsId: string): string {
-  switch (terminals.workspaceCodexState(wsId)) {
-    case 'running':
-      return 'Codex 运行中'
-    case 'attention':
-      return 'Codex 需要确认'
-    case 'done':
-      return 'Codex 运行完成'
-    default:
-      return ''
-  }
-}
-
 function wsTitle(ws: Workspace): string {
-  const status = [claudeLabel(ws.id), codexLabel(ws.id)].filter(Boolean).join(' · ')
+  const status = claudeLabel(ws.id)
   if (ws.isCategory) {
     const count = workspaces.workspaces.filter((w) => w.parentId === ws.id).length
     return `${ws.name}\n分类 · ${count} 个工作空间${status ? `\n${status}` : ''}`
@@ -914,14 +898,6 @@ onBeforeUnmount(() => {
           <template v-else-if="terminals.workspaceClaudeState(row.ws.id) === 'done'">✓</template>
         </span>
         <span
-          v-if="terminals.workspaceCodexState(row.ws.id)"
-          class="ws-claude-badge ws-codex-badge"
-          :class="[terminals.workspaceCodexState(row.ws.id), { second: !!terminals.workspaceClaudeState(row.ws.id) }]"
-        >
-          <template v-if="terminals.workspaceCodexState(row.ws.id) === 'attention'">!</template>
-          <template v-else-if="terminals.workspaceCodexState(row.ws.id) === 'done'">✓</template>
-        </span>
-        <span
           v-if="!row.ws.isCategory && workspaces.pathExists[row.ws.id] === false"
           class="ws-missing-dot"
           title="工作目录不存在"
@@ -1122,13 +1098,6 @@ onBeforeUnmount(() => {
               {{ claudeLabel(hoverWs.id) }}
             </span>
           </div>
-          <div v-if="hoverCodexState" class="ws-hover-row">
-            <span class="ws-hover-key">Codex</span>
-            <span class="ws-hover-val">
-              <span class="ws-hover-state-dot" :class="hoverCodexState" />
-              {{ codexLabel(hoverWs.id) }}
-            </span>
-          </div>
           <div class="ws-hover-row">
             <span class="ws-hover-key">终端</span>
             <span class="ws-hover-val">
@@ -1297,9 +1266,6 @@ onBeforeUnmount(() => {
 }
 .ws-claude-badge.done {
   background: var(--green);
-}
-.rail:not(.list) .ws-claude-badge.second {
-  right: 13px;
 }
 .ws-missing-dot {
   width: 7px;

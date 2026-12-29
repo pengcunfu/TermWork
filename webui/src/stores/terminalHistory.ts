@@ -10,8 +10,8 @@ export interface TerminalHistoryEntry {
   /** 标签分屏结构（与 session.json 相同的序列化格式），恢复时据此重建窗格。 */
   root: SerializedNode
   paneCount: number
-  /** 含 Claude / Codex 终端时记录类型，恢复时会自动接回原会话。 */
-  agentKind?: 'claude' | 'codex'
+  /** 含 Claude Code 终端时记录类型，恢复时会自动接回原会话。 */
+  agentKind?: 'claude'
   /** 回收前最后一次被查看的时间（毫秒时间戳）。 */
   lastActiveAt: number
   /** 回收时间（毫秒时间戳）。 */

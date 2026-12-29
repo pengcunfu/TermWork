@@ -2,6 +2,12 @@
 
 本文件记录 TermWork（燧岚工作台）的用户可见变更。格式参考 Keep a Changelog；版本号与根目录 `VERSION`、`TermWork/TermWork.csproj` 保持一致（`make verify` 校验）。每次程序更新都必须在此记录本次实际变更。
 
+## [1.2.16] - 2026-12-29
+
+### 变更
+
+- 移除 Codex 集成与 Codex 会话面板：工具栏不再提供 Codex 启动按钮，侧栏不再提供 Codex 会话页签，终端不再上报与恢复 Codex 会话，应用仅保留 Claude Code 支持
+
 ## [1.2.15] - 2026-12-29
 
 ### 新增

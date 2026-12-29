@@ -16,7 +16,7 @@
 │ space│   │ 终端窗格（可左右/上下分屏）│ │ ├─────────┤  │ ├───────────────┤ │
 │ Rail │   │ TerminalPane              │ │ │工具栏   │  │ │ 侧栏内容区    │ │
 │      │   │                           │ │ ├─────────┤  │ │ 文件 / Git /  │ │
-│      │   └───────────────────────────┘ │ │编辑器   │  │ │ 会话 / Codex  │ │
+│      │   └───────────────────────────┘ │ │编辑器   │  │ │ 会话 / Makefile│ │
 │      │                                 │ └─────────┘  │ │ Makefile/技能 │ │
 ├──────┴─────────────────────────────────┴──────────────┴───────────────────┤
 │ 状态栏 StatusBar                                                          │
@@ -50,9 +50,9 @@
 组件：`components/layout/WorkspaceRail.vue`
 
 - 两种布局：**图标模式**（默认，竖排圆形/方形头像）与**列表模式**（带名称和层级缩进）。切换按钮在标题栏操作按钮组第一个。
-- 每个项 `ws-item`：头像 `avatar`（首字母、emoji 或图片图标）、工作空间名（仅列表模式）、Claude 状态角标、Codex 状态角标、目录缺失红点 `ws-missing-dot`；列表模式还有展开/折叠箭头 `tree-toggle`。
+- 每个项 `ws-item`：头像 `avatar`（首字母、emoji 或图片图标）、工作空间名（仅列表模式）、Claude 状态角标、目录缺失红点 `ws-missing-dot`；列表模式还有展开/折叠箭头 `tree-toggle`。
 - 分类节点也是同样的项，用来分组子工作空间。
-- 悬停卡片 `ws-hover-card`：鼠标停在项上弹出的信息卡（名称、路径、Git 摘要、Claude/Codex 状态、终端标签数、父级、打开时间）。
+- 悬停卡片 `ws-hover-card`：鼠标停在项上弹出的信息卡（名称、路径、Git 摘要、Claude 状态、终端标签数、父级、打开时间）。
 - 右键菜单：设置图标、重命名、在资源管理器中打开、复制路径、修改路径、添加子工作区、添加子分类、移出父级、移除工作空间。
 
 ---
@@ -64,23 +64,23 @@
 ### 3.1 终端标签栏 tab-bar
 
 - 左侧 `tabs`：标签列表。每个标签 `tab` 包含状态点 `tab-dot`、标题 `tab-title`、关闭按钮 `tab-close`。
-  - **Claude Code 标签为紫色背景，Codex 标签为绿色背景**，普通终端无特殊底色。
-  - 状态点颜色表示 Claude/Codex 的运行中、需要确认、已完成。
+  - **Claude Code 标签为紫色背景**，普通终端无特殊底色。
+  - 状态点颜色表示 Claude Code 的运行中、需要确认、已完成。
   - 标签支持拖拽排序、中键关闭、右键菜单（重命名、复制、关闭标签/其他/右侧/左侧/所有）。
-- 右侧 `tab-actions`：新建终端标签（＋，`Ctrl+T`）、Claude 图标按钮、Codex 图标按钮、按 Shell 新建下拉按钮。
+- 右侧 `tab-actions`：新建终端标签（＋，`Ctrl+T`）、Claude 图标按钮、按 Shell 新建下拉按钮。
 
 ### 3.2 终端窗格 TerminalPane
 
 组件：`components/terminal/TerminalPane.vue`（由 `SplitTree.vue` 递归排布）
 
 - 每个标签页内是一个分屏树，最小单位是**窗格** `term-pane`。可以左右分屏（`Ctrl+Shift+5`）或上下分屏（`Ctrl+Shift+'`）。
-- 窗格顶栏 `pane-bar`：窗格标题 `pane-title`、Claude/Codex 状态徽标 `claude-chip`、窗格操作按钮 `pane-actions`（左右分屏、上下分屏、关闭窗格）。
+- 窗格顶栏 `pane-bar`：窗格标题 `pane-title`、Claude 状态徽标 `claude-chip`、窗格操作按钮 `pane-actions`（左右分屏、上下分屏、关闭窗格）。
 - 窗格主体 `pane-body`：终端内容区 `term-host`。拖入文件时显示「释放以插入文件路径」提示；进程退出后显示遮罩（「重新启动」「关闭窗格」）。
 - 右键菜单：复制、粘贴、全选、清空屏幕、重新启动、重命名终端、关闭窗格。
 
 ### 3.3 空状态
 
-没有标签时显示 `term-empty`：终端图标、「还没有终端」、三个按钮（新建终端、启动 Claude Code、启动 Codex）、工作目录提示。
+没有标签时显示 `term-empty`：终端图标、「还没有终端」、两个按钮（新建终端、启动 Claude Code）、工作目录提示。
 
 ---
 
@@ -105,10 +105,10 @@
 
 1. 文件（`codicon-files`）→ 文件树 FileTree
 2. Git（`codicon-source-control`，带未提交更改数角标）→ Git 面板 GitPanel
-3. 会话（气泡图标）→ VS Code 会话 ClaudeSessionsPanel
-4. Codex 会话（机器人图标）→ CodexSessionsPanel
-5. Makefile（工具图标）→ MakefilePanel
-6. npm 脚本（包图标）→ NpmPanel
+3. 会话（气泡图标）→ ClaudeSessionsPanel
+4. Makefile（工具图标）→ MakefilePanel
+5. npm 脚本（包图标）→ NpmPanel
+6. 历史终端（历史图标）→ TerminalHistoryPanel
 7. 技能（书本图标）→ ClaudeSkillsPanel
 
 ### 5.2 文件树 FileTree（文件标签页）
@@ -128,7 +128,7 @@
   - 分组列表：合并的更改、已暂存的更改、更改、储藏。每组标题带数量、折叠箭头和组操作按钮（全部暂存、全部取消暂存、放弃全部更改等）。
 - **提交图谱/历史视图 `git-history`**：`GitGraph` 提交图谱；点开提交后是提交详情（标题、作者、时间、SHA、父提交、正文、文件列表、回滚/Cherry-Pick/重置等操作）。
 
-### 5.4 会话面板 ClaudeSessionsPanel / CodexSessionsPanel
+### 5.4 会话面板 ClaudeSessionsPanel
 
 - 头部：标题、总数、刷新按钮；Claude 会话面板还有「全部 / VS Code」分段筛选。
 - 搜索框。

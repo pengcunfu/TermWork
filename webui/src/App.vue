@@ -325,17 +325,15 @@ onMounted(async () => {
           ? 'git'
           : session.layout.sidebarTab === 'sessions'
             ? 'sessions'
-            : session.layout.sidebarTab === 'codex'
-              ? 'codex'
-              : session.layout.sidebarTab === 'makefile'
-                ? 'makefile'
-                : session.layout.sidebarTab === 'npm'
-                  ? 'npm'
-                  : session.layout.sidebarTab === 'history'
-                    ? 'history'
-                    : session.layout.sidebarTab === 'skills'
-                      ? 'skills'
-                      : 'files'
+            : session.layout.sidebarTab === 'makefile'
+              ? 'makefile'
+              : session.layout.sidebarTab === 'npm'
+                ? 'npm'
+                : session.layout.sidebarTab === 'history'
+                  ? 'history'
+                  : session.layout.sidebarTab === 'skills'
+                    ? 'skills'
+                    : 'files'
       if (typeof session.layout.editorVisible === 'boolean') layout.editorVisible = session.layout.editorVisible
       if (typeof session.layout.wordWrap === 'boolean') layout.setWordWrap(session.layout.wordWrap)
       if (session.layout.theme === 'light' || session.layout.theme === 'dark') layout.applyTheme(session.layout.theme)
@@ -416,7 +414,7 @@ onBeforeUnmount(() => {
           <div class="welcome-title">燧岚工作台</div>
           <div class="welcome-sub">多工作空间 · ConPTY 终端 · 文件预览编辑 · Git 集成</div>
           <button class="welcome-btn" @click="addWorkspace">添加项目文件夹</button>
-          <div class="welcome-tip">每个工作空间对应一个项目目录，可同时运行多个终端、Claude Code 与 Codex</div>
+          <div class="welcome-tip">每个工作空间对应一个项目目录，可同时运行多个终端与 Claude Code</div>
         </div>
       </div>
 

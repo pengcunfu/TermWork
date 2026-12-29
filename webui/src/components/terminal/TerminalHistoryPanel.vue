@@ -95,7 +95,7 @@ async function clearAll() {
     </div>
 
     <div class="history-tip">
-      超过设定时间未查看且没有任务运行的终端会自动回收到这里，点击即可恢复；Claude / Codex 终端会接回原会话。
+      超过设定时间未查看且没有任务运行的终端会自动回收到这里，点击即可恢复；Claude Code 终端会接回原会话。
     </div>
 
     <div class="history-body">
@@ -115,9 +115,7 @@ async function clearAll() {
       >
         <div class="card-title-row">
           <span class="card-title" :title="entry.title">{{ entry.title }}</span>
-          <span v-if="entry.agentKind" class="agent-tag" :class="entry.agentKind">
-            {{ entry.agentKind === 'claude' ? 'Claude' : 'Codex' }}
-          </span>
+          <span v-if="entry.agentKind === 'claude'" class="agent-tag claude">Claude</span>
         </div>
         <div class="card-meta">
           <span class="meta-ws" :title="workspaceLabel(entry)">{{ workspaceLabel(entry) }}</span>
@@ -303,20 +301,10 @@ async function clearAll() {
   background: rgba(194, 151, 255, 0.12);
   border-color: rgba(194, 151, 255, 0.3);
 }
-.agent-tag.codex {
-  color: var(--green);
-  background: rgba(115, 201, 145, 0.12);
-  border-color: rgba(115, 201, 145, 0.3);
-}
 html[data-theme='light'] .agent-tag.claude {
   color: rgba(109, 40, 217, 1);
   background: rgba(109, 40, 217, 0.12);
   border-color: rgba(109, 40, 217, 0.4);
-}
-html[data-theme='light'] .agent-tag.codex {
-  color: rgba(20, 108, 46, 1);
-  background: rgba(20, 108, 46, 0.12);
-  border-color: rgba(20, 108, 46, 0.4);
 }
 .card-meta {
   margin-top: 5px;
