@@ -46,8 +46,8 @@ function trackText(branch: GitBranch): string {
   const ahead = branch.current ? status.value?.ahead ?? branch.ahead ?? 0 : branch.ahead ?? 0
   const behind = branch.current ? status.value?.behind ?? branch.behind ?? 0 : branch.behind ?? 0
   const parts: string[] = []
-  if (ahead > 0) parts.push(`↑${ahead}`)
-  if (behind > 0) parts.push(`↓${behind}`)
+  if (ahead > 0) parts.push(`↑ ${ahead}`)
+  if (behind > 0) parts.push(`↓ ${behind}`)
   return parts.join(' ')
 }
 
@@ -321,8 +321,8 @@ async function createTag() {
         <i class="codicon" :class="status?.detached ? 'codicon-git-commit' : 'codicon-git-branch'"></i>
         <span class="branch-name ellipsis">{{ displayName }}</span>
         <span v-if="(status?.ahead ?? 0) > 0 || (status?.behind ?? 0) > 0" class="ab">
-          <span v-if="(status?.ahead ?? 0) > 0">↑{{ status?.ahead }}</span>
-          <span v-if="(status?.behind ?? 0) > 0">↓{{ status?.behind }}</span>
+          <span v-if="(status?.ahead ?? 0) > 0">↑ {{ status?.ahead }}</span>
+          <span v-if="(status?.behind ?? 0) > 0">↓ {{ status?.behind }}</span>
         </span>
         <i class="codicon codicon-chevron-down caret"></i>
       </button>
@@ -489,7 +489,8 @@ async function createTag() {
   display: inline-flex;
   gap: 4px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 .caret {

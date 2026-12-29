@@ -275,8 +275,8 @@ const syncAction = computed(() => {
     }
   }
   const parts: string[] = []
-  if (s.ahead > 0) parts.push(`↑${s.ahead}`)
-  if (s.behind > 0) parts.push(`↓${s.behind}`)
+  if (s.ahead > 0) parts.push(`↑ ${s.ahead}`)
+  if (s.behind > 0) parts.push(`↓ ${s.behind}`)
   const count = parts.join(' ')
   if (s.ahead > 0 && s.behind > 0) {
     return {
@@ -2316,16 +2316,22 @@ onBeforeUnmount(() => {
 .sync-btn {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   height: 22px;
   padding: 0 6px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
   background: transparent;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   flex-shrink: 0;
+}
+.sync-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
 }
 .sync-btn:hover:not(:disabled) {
   background: var(--bg-hover);
