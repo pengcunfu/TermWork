@@ -142,6 +142,13 @@ public sealed class TerminalManager : IDisposable
         return session?.GetBufferedOutput() ?? [];
     }
 
+    /// <summary>某会话作业对象内的全部存活进程 ID（仅用于资源统计）。</summary>
+    public int[] GetProcessIds(string sessionId)
+    {
+        ConPtySession? session = Find(sessionId);
+        return session?.GetProcessIds() ?? [];
+    }
+
     public bool Close(string sessionId)
     {
         Entry? entry;

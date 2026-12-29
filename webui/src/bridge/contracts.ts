@@ -44,6 +44,66 @@ export interface TerminalSessionInfo {
   createdAt: string
 }
 
+export interface ResourceProcessInfo {
+  pid: number
+  name: string
+  /** CPU 占用百分比（100% 表示占满全部核心） */
+  cpuPercent: number
+  memoryBytes: number
+  privateBytes: number
+  threadCount: number
+}
+
+export interface ResourceProcessGroup {
+  key: string
+  label: string
+  cpuPercent: number
+  memoryBytes: number
+  privateBytes: number
+  processCount: number
+  processes: ResourceProcessInfo[]
+}
+
+export interface TerminalResourceUsage {
+  sessionId: string
+  workspaceId: string
+  title: string
+  shellId: string
+  processId: number
+  busy: boolean
+  cpuPercent: number
+  memoryBytes: number
+  privateBytes: number
+  processCount: number
+  processes: ResourceProcessInfo[]
+}
+
+export interface SystemResourceInfo {
+  cpuPercent: number
+  cpuCount: number
+  totalMemoryBytes: number
+  availableMemoryBytes: number
+  usedMemoryBytes: number
+  memoryUsedPercent: number
+}
+
+export interface ResourceSnapshot {
+  timestamp: string
+  cpuPercent: number
+  memoryBytes: number
+  privateBytes: number
+  processCount: number
+  system: SystemResourceInfo
+  groups: ResourceProcessGroup[]
+  terminals: TerminalResourceUsage[]
+}
+
+export interface ResourceTrimResult {
+  ok: boolean
+  trimmedProcesses: number
+  freedBytes: number
+}
+
 export interface FileEntry {
   name: string
   path: string
@@ -450,6 +510,9 @@ export interface Api {
   }
   'terminal.list': { params?: undefined; result: { sessions: TerminalSessionInfo[] } }
   'terminal.resolveDroppedPaths': { params: { count: number }; result: { paths: string[] } }
+
+  'resources.snapshot': { params?: undefined; result: ResourceSnapshot }
+  'resources.trimMemory': { params?: undefined; result: ResourceTrimResult }
 
   'files.list': {
     params: { workspaceId: string; path: string; showHidden?: boolean }

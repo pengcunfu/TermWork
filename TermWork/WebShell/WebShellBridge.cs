@@ -597,6 +597,12 @@ internal sealed class WebShellBridge : IDisposable
             case "terminal.list":
                 return new { sessions = CoreServices.Terminals.List() };
 
+            case "resources.snapshot":
+                return await Task.Run(() => CoreServices.Resources.Snapshot()).ConfigureAwait(true);
+
+            case "resources.trimMemory":
+                return await Task.Run(() => CoreServices.Resources.TrimMemory()).ConfigureAwait(true);
+
             case "terminal.resolveDroppedPaths":
             {
                 int count = Math.Clamp(GetInt(parameters, "count", 0), 0, 1000);

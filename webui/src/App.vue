@@ -24,6 +24,7 @@ import TerminalWorkspace from '@/components/terminal/TerminalWorkspace.vue'
 import EditorPanel from '@/components/files/EditorPanel.vue'
 import SettingsDialog from '@/components/settings/SettingsDialog.vue'
 import RunningTerminalsDialog from '@/components/terminal/RunningTerminalsDialog.vue'
+import ResourceMonitorDialog from '@/components/resources/ResourceMonitorDialog.vue'
 
 const app = useAppStore()
 const workspaces = useWorkspacesStore()
@@ -36,6 +37,7 @@ const update = useUpdateStore()
 const ready = ref(false)
 const settingsOpen = ref(false)
 const runningTerminalsOpen = ref(false)
+const resourceMonitorOpen = ref(false)
 
 const activeWsId = computed(() => workspaces.activeId)
 const showSidebar = computed(() => !layout.sidebarCollapsed && !!activeWsId.value)
@@ -223,6 +225,16 @@ function openRunningTerminals() {
   void terminals.refreshRunningTasks()
 }
 
+function openResourceMonitor() {
+  resourceMonitorOpen.value = true
+  void terminals.refreshRunningTasks()
+}
+
+function jumpFromResource(payload: { wsId: string; tabId: string; paneId: string }) {
+  resourceMonitorOpen.value = false
+  void jumpToPane(payload.wsId, payload.tabId, payload.paneId)
+}
+
 /** 视口坐标（CSS 像素）所在的终端窗格 id，不在任何终端窗格上时返回空字符串。 */
 function terminalPaneAt(x: number, y: number): string {
   const element = document.elementFromPoint(x, y)
@@ -383,7 +395,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="app-shell">
-    <TitleBar @open-settings="settingsOpen = true" @open-terminals="openRunningTerminals" />
+    <TitleBar
+      @open-settings="settingsOpen = true"
+      @open-terminals="openRunningTerminals"
+      @open-resources="openResourceMonitor"
+    />
     <div class="app-main">
       <WorkspaceRail />
       <div class="center">
@@ -421,6 +437,7 @@ onBeforeUnmount(() => {
     <StatusBar />
     <SettingsDialog v-model="settingsOpen" />
     <RunningTerminalsDialog v-model="runningTerminalsOpen" @jump="jumpToRunningTerminal" />
+    <ResourceMonitorDialog v-model="resourceMonitorOpen" @jump="jumpFromResource" />
   </div>
 </template>
 

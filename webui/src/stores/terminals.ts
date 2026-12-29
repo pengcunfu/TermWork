@@ -1063,6 +1063,33 @@ export const useTerminalsStore = defineStore('terminals', {
       this.mounted = this.mounted.filter((id) => id !== wsId)
     },
 
+    /** 当前可被立即回收的空闲标签数量（排除当前可见标签、有任务运行或仍在启动中的标签）。 */
+    reclaimableTabCount(): number {
+      const workspaces = useWorkspacesStore()
+      let count = 0
+      for (const [wsId, state] of Object.entries(this.byWorkspace)) {
+        if (state.tabs.length === 0) continue
+        const ws = workspaces.workspaces.find((w) => w.id === wsId)
+        if (!ws || ws.isCategory) continue
+        const visibleTabId = workspaces.activeId === wsId ? this.activeTab(wsId)?.id : undefined
+        for (const tab of state.tabs) {
+          if (tab.id === visibleTabId) continue
+          let blocked = false
+          walkLeaves(tab.root, (leaf) => {
+            if (leaf.status === 'pending') blocked = true
+            else if (leafIsActive(leaf, this.busySessions)) blocked = true
+          })
+          if (!blocked) count += 1
+        }
+      }
+      return count
+    },
+
+    /** 在资源监控面板中手动回收空闲终端（不看自动回收开关与超时时间）。 */
+    async reclaimIdleTabsNow(): Promise<number> {
+      return this.reclaimTabsInternal(null)
+    },
+
     /**
      * 回收空闲终端：超过设定时间未被查看、且没有任何窗格在运行任务的标签会被关闭会话
      * 并移入「历史终端」，以释放 ConPTY 进程与 xterm 实例占用的内存。
@@ -1071,7 +1098,10 @@ export const useTerminalsStore = defineStore('terminals', {
     async reclaimIdleTabs(): Promise<number> {
       const layout = useLayoutStore()
       if (!layout.autoReclaimTerminals) return 0
-      const timeoutMs = layout.terminalReclaimMinutes * 60_000
+      return this.reclaimTabsInternal(layout.terminalReclaimMinutes * 60_000)
+    },
+
+    async reclaimTabsInternal(timeoutMs: number | null): Promise<number> {
       await this.refreshRunningTasks()
       const workspaces = useWorkspacesStore()
       const history = useTerminalHistoryStore()
@@ -1085,7 +1115,7 @@ export const useTerminalsStore = defineStore('terminals', {
         const toReclaim: TerminalTab[] = []
         for (const tab of state.tabs) {
           if (tab.id === visibleTabId) continue
-          if (now - (tab.lastActiveAt || 0) < timeoutMs) continue
+          if (timeoutMs !== null && now - (tab.lastActiveAt || 0) < timeoutMs) continue
           let blocked = false
           walkLeaves(tab.root, (leaf) => {
             if (leaf.status === 'pending') blocked = true

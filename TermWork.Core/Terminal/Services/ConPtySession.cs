@@ -351,6 +351,55 @@ internal sealed class ConPtySession : IDisposable
         }
     }
 
+    /// <summary>作业对象中当前存活的全部进程 ID（含根 shell 及其后代）；已退出或不可用时返回空。</summary>
+    public int[] GetProcessIds()
+    {
+        if (Exited || Volatile.Read(ref _disposed) != 0)
+            return [];
+        IntPtr job = _hJob;
+        if (job == IntPtr.Zero)
+            return [];
+
+        int capacity = 64;
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            int size = 8 + IntPtr.Size * capacity;
+            IntPtr buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                if (ConPtyNative.QueryInformationJobObject(
+                        job, ConPtyNative.JobObjectBasicProcessIdList, buffer, (uint)size, out _))
+                {
+                    int count = Math.Min(Marshal.ReadInt32(buffer, 4), capacity);
+                    var pids = new int[count];
+                    for (int i = 0; i < count; i++)
+                        pids[i] = (int)Marshal.ReadIntPtr(buffer, 8 + i * IntPtr.Size).ToInt64();
+                    return pids;
+                }
+                int err = Marshal.GetLastWin32Error();
+                if (err is ConPtyNative.ErrorInsufficientBuffer or ConPtyNative.ErrorMoreData)
+                {
+                    int assigned = Marshal.ReadInt32(buffer);
+                    if (assigned > capacity && assigned < 16 * 1024)
+                    {
+                        capacity = assigned + 16;
+                        continue;
+                    }
+                }
+                return [];
+            }
+            catch
+            {
+                return [];
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+        return [];
+    }
+
     private void ReadLoop()
     {
         var buffer = new byte[32768];

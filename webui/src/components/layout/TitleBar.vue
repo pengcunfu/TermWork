@@ -9,7 +9,7 @@ import { useLayoutStore } from '@/stores/layout'
 import { useUpdateStore } from '@/stores/update'
 import BrandLogo from '@/components/common/BrandLogo.vue'
 
-const emit = defineEmits<{ 'open-settings': []; 'open-terminals': [] }>()
+const emit = defineEmits<{ 'open-settings': []; 'open-terminals': []; 'open-resources': [] }>()
 
 const app = useAppStore()
 const workspaces = useWorkspacesStore()
@@ -115,6 +115,16 @@ function close() {
         </svg>
       </button>
       <button
+        class="action-btn sidebar-toggle-btn"
+        :class="{ active: !layout.sidebarCollapsed }"
+        title="折叠/展开侧栏 (Ctrl+B)"
+        @click="layout.toggleSidebar()"
+      >
+        <svg width="15" height="15" viewBox="0 0 14 14">
+          <path d="M2 3.5h10M2 7h10M2 10.5h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+        </svg>
+      </button>
+      <button
         v-if="update.hasUpdate"
         class="action-btn update-btn"
         :title="`发现新版本 v${update.info?.version}，点击查看更新`"
@@ -164,6 +174,18 @@ function close() {
       </button>
     </div>
     <div class="win-buttons">
+      <button class="win-btn resource-btn" title="资源占用（监控与优化）" @click="emit('open-resources')">
+        <svg width="15" height="15" viewBox="0 0 16 16">
+          <path
+            d="M1.2 8.6h2.7l1.7-4.4 2.8 7.8 1.7-4.6h4.7"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
       <button
         class="win-btn running-btn"
         :title="runningCount > 0 ? `运行中的终端（${runningCount} 个任务）` : '运行中的终端'"
@@ -298,6 +320,9 @@ function close() {
   background: rgba(128, 128, 128, 0.25);
   color: var(--titlebar-text);
 }
+.sidebar-toggle-btn.active {
+  color: var(--titlebar-text);
+}
 .update-btn {
   position: relative;
   color: #3fb950;
@@ -335,7 +360,8 @@ function close() {
   color: var(--titlebar-text);
 }
 .win-btn.settings-btn,
-.win-btn.running-btn {
+.win-btn.running-btn,
+.win-btn.resource-btn {
   width: 36px;
   position: relative;
 }

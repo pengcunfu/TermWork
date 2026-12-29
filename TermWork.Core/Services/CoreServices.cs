@@ -4,6 +4,7 @@ using TermWork.Core.Files.Services;
 using TermWork.Core.Git.Services;
 using TermWork.Core.Makefiles.Services;
 using TermWork.Core.Npm.Services;
+using TermWork.Core.Resources.Services;
 using TermWork.Core.Session;
 using TermWork.Core.Terminal.Services;
 using TermWork.Core.Workspaces.Services;
@@ -25,6 +26,7 @@ public static class CoreServices
     public static ClaudeSkillService ClaudeSkills { get; private set; } = null!;
     public static MakefileService Makefiles { get; private set; } = null!;
     public static NpmService Npm { get; private set; } = null!;
+    public static ResourceMonitorService Resources { get; private set; } = null!;
 
     public static void Initialize()
     {
@@ -43,6 +45,7 @@ public static class CoreServices
         ClaudeSkills = new ClaudeSkillService();
         Makefiles = new MakefileService();
         Npm = new NpmService();
+        Resources = new ResourceMonitorService(Terminals);
     }
 
     public static void Shutdown()
