@@ -31,8 +31,8 @@ const files = useFilesStore()
 const layout = useLayoutStore()
 const workspaces = useWorkspacesStore()
 
-const VIEW_MODE_KEY = 'termwork.git.viewMode'
-const GROUPS_KEY = 'termwork.git.collapsedGroups'
+const VIEW_MODE_KEY = 'sigxortermwork.git.viewMode'
+const GROUPS_KEY = 'sigxortermwork.git.collapsedGroups'
 
 function loadViewMode(): GitFileListMode {
   try {

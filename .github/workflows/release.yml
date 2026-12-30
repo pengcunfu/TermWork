@@ -1,6 +1,6 @@
 name: Release
 
-# 发版前请同步：VERSION、TermWork.csproj（Version 等）、CHANGELOG.md，再打标签 vX.Y.Z
+# 发版前请同步：VERSION、SigxorTermWork.csproj（Version 等）、CHANGELOG.md，再打标签 vX.Y.Z
 on:
   push:
     tags:
@@ -15,10 +15,10 @@ on:
 env:
   DOTNET_VERSION: '10.0.x'
   NODE_VERSION: '24'
-  CSPROJ: TermWork/TermWork.csproj
-  APP_ID: TermWork
+  CSPROJ: SigxorTermWork/SigxorTermWork.csproj
+  APP_ID: SigxorTermWork
   PRODUCT_NAME: 燧岚工作台
-  ARTIFACT_NAME: TermWork
+  ARTIFACT_NAME: SigxorTermWork
   COMPANY_NAME: 燧岚
   RUNTIME: win-x64
 
@@ -70,22 +70,22 @@ jobs:
             Git tag:     $tag ($semver)
             VERSION:     $versionFile
 
-          Before releasing, set VERSION, TermWork.csproj <Version>, and CHANGELOG ## [$semver], then commit and tag again.
+          Before releasing, set VERSION, SigxorTermWork.csproj <Version>, and CHANGELOG ## [$semver], then commit and tag again.
           "@
           }
 
-          $csproj = Get-Content TermWork/TermWork.csproj -Raw
+          $csproj = Get-Content SigxorTermWork/SigxorTermWork.csproj -Raw
           if ($csproj -notmatch '<Version>\s*([^\s<]+)\s*</Version>') {
-            Fail 'Could not parse <Version> from TermWork.csproj'
+            Fail 'Could not parse <Version> from SigxorTermWork.csproj'
           }
           $csprojVersion = $Matches[1]
           if ($csprojVersion -ne $semver) {
             Fail @"
           Version mismatch:
             Git tag:              $semver
-            TermWork.csproj:      $csprojVersion
+            SigxorTermWork.csproj:      $csprojVersion
 
-          Update <Version> in TermWork.csproj to match the tag.
+          Update <Version> in SigxorTermWork.csproj to match the tag.
           "@
           }
 
@@ -139,7 +139,7 @@ jobs:
       # Service-layer unit tests gate the release: a failing suite must never
       # produce an installer. Only the test project runs, never the WPF host.
       - name: Run tests
-        run: dotnet test TermWork.Tests/TermWork.Tests.csproj -c Release --nologo
+        run: dotnet test SigxorTermWork.Tests/SigxorTermWork.Tests.csproj -c Release --nologo
 
       # 安装程序由 NSIS 生成。windows-latest 通常自带 NSIS，缺失时用 Chocolatey 安装。
       - name: Ensure NSIS
@@ -170,18 +170,18 @@ jobs:
           $version = '${{ steps.version.outputs.semver }}'
           $releaseDir = 'artifacts/release'
           $expected = @(
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip",
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip.sha256",
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.exe",
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.exe.sha256",
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe",
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe.sha256"
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}.zip",
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}.zip.sha256",
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}.exe",
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}.exe.sha256",
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}-setup.exe",
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}-setup.exe.sha256"
           )
           foreach ($path in $expected) {
             if (-not (Test-Path $path)) { throw "发布产物缺失: $path" }
           }
 
-          $setup = Join-Path $releaseDir "TermWork-$version-${{ env.RUNTIME }}-setup.exe"
+          $setup = Join-Path $releaseDir "SigxorTermWork-$version-${{ env.RUNTIME }}-setup.exe"
           $setupInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($setup)
           if ($setupInfo.ProductVersion -notlike "$version*") {
             throw "安装程序 ProductVersion 为 '$($setupInfo.ProductVersion)'，期望 '$version'"
@@ -214,7 +214,7 @@ jobs:
           [System.IO.File]::WriteAllText((Join-Path $PWD 'RELEASE_NOTES.md'), ($notes -join "`n") + "`n", $utf8NoBom)
 
           # 自更新清单：客户端从 releases/latest/download/latest.json 读取（无限流）。
-          $exeName = "TermWork-$version-${{ env.RUNTIME }}.exe"
+          $exeName = "SigxorTermWork-$version-${{ env.RUNTIME }}.exe"
           $exePath = Join-Path 'artifacts/release' $exeName
           if (-not (Test-Path $exePath)) { throw "缺少自更新 exe 产物: $exePath" }
           $sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $exePath).Hash.ToLower()
@@ -238,12 +238,12 @@ jobs:
           $version = '${{ steps.version.outputs.semver }}'
           $releaseDir = 'artifacts/release'
           $assets = @(
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip",
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.zip.sha256",
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.exe",
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}.exe.sha256",
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe",
-            "$releaseDir/TermWork-$version-${{ env.RUNTIME }}-setup.exe.sha256",
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}.zip",
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}.zip.sha256",
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}.exe",
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}.exe.sha256",
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}-setup.exe",
+            "$releaseDir/SigxorTermWork-$version-${{ env.RUNTIME }}-setup.exe.sha256",
             "$releaseDir/latest.json"
           )
 

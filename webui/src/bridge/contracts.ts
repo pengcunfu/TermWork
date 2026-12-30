@@ -410,7 +410,7 @@ export interface AppInfo {
   version: string
   dataDir: string
   shells: ShellInfo[]
-  /** TermWork 生成的 Claude Code hooks 配置路径，启动 claude 时通过 --settings 注入。 */
+  /** SigxorTermWork 生成的 Claude Code hooks 配置路径，启动 claude 时通过 --settings 注入。 */
   claudeHooksSettings?: string
   /** 开发模式：Debug 构建（make run）或加载前端 dev server 时为 true，界面显示开发标识。 */
   devMode?: boolean

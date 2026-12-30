@@ -98,7 +98,7 @@ function createBlameWidget(): monaco.editor.IContentWidget {
   })
   blameWidgetNode = domNode
   return {
-    getId: () => 'termwork.git.blameFloat',
+    getId: () => 'sigxortermwork.git.blameFloat',
     getDomNode: () => domNode,
     getPosition: () => {
       if (!blameWidgetVisible || !editor) return null
@@ -147,7 +147,7 @@ onMounted(() => {
   }
   editor = monaco.editor.create(container.value, {
     model,
-    theme: layout.theme === 'light' ? 'termwork-light' : 'termwork-dark',
+    theme: layout.theme === 'light' ? 'sigxortermwork-light' : 'sigxortermwork-dark',
     readOnly: props.readOnly,
     automaticLayout: false,
     minimap: { enabled: false },
@@ -242,7 +242,7 @@ watch(
 watch(
   () => layout.theme,
   (theme) => {
-    monaco.editor.setTheme(theme === 'light' ? 'termwork-light' : 'termwork-dark')
+    monaco.editor.setTheme(theme === 'light' ? 'sigxortermwork-light' : 'sigxortermwork-dark')
   },
 )
 

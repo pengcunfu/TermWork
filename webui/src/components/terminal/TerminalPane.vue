@@ -425,7 +425,7 @@ function clearScreen() {
 
 function hasPathDrag(event: DragEvent): boolean {
   const types = event.dataTransfer?.types
-  return !!types && Array.from(types).includes('application/x-termwork-path')
+  return !!types && Array.from(types).includes('application/x-sigxortermwork-path')
 }
 
 function hasFileDrop(event: DragEvent): boolean {
@@ -452,7 +452,7 @@ async function onDrop(event: DragEvent) {
     event.preventDefault()
     localDragOver.value = false
     // 文件树多选拖拽：附带多个相对路径，转换为绝对路径后一次性插入
-    const treeRaw = event.dataTransfer?.getData('application/x-termwork-tree-paths')
+    const treeRaw = event.dataTransfer?.getData('application/x-sigxortermwork-tree-paths')
     if (treeRaw) {
       try {
         const relPaths = JSON.parse(treeRaw) as unknown
@@ -471,7 +471,7 @@ async function onDrop(event: DragEvent) {
         // 解析失败时回退到单路径
       }
     }
-    const raw = event.dataTransfer?.getData('application/x-termwork-path')
+    const raw = event.dataTransfer?.getData('application/x-sigxortermwork-path')
     if (!raw) return
     try {
       const data = JSON.parse(raw) as { path?: string; isDir?: boolean }

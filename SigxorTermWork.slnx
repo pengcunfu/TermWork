@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="SigxorTermWork.Core/SigxorTermWork.Core.csproj" />
+  <Project Path="SigxorTermWork.Tests/SigxorTermWork.Tests.csproj" />
+  <Project Path="SigxorTermWork/SigxorTermWork.csproj" />
+</Solution>

@@ -1,6 +1,14 @@
 # Changelog
 
-本文件记录 TermWork（燧岚工作台）的用户可见变更。格式参考 Keep a Changelog；版本号与根目录 `VERSION`、`TermWork/TermWork.csproj` 保持一致（`make verify` 校验）。每次程序更新都必须在此记录本次实际变更。
+本文件记录 SigxorTermWork（燧岚工作台）的用户可见变更。格式参考 Keep a Changelog；版本号与根目录 `VERSION`、`SigxorTermWork/SigxorTermWork.csproj` 保持一致（`make verify` 校验）。每次程序更新都必须在此记录本次实际变更。
+
+## [Unreleased]
+
+### Changed
+
+- 产品标识按 `BRAND-01`、`BRAND-07` 由 `TermWork` 改为 `SigxorTermWork`（工程、解决方案、命名空间、程序集、exe、安装目录、注册表卸载项与自启值、单实例名同步）；数据目录改为 `文档\FNSoftware\SigxorTermWork\`，首次启动只读导入旧目录 `文档\FNSoftware\TermWork\` 的工作空间、会话、窗口状态、图标、技能备份与终端历史（不修改、不删除旧目录）；安装与卸载按 `BRAND-08` 清理旧标识 `TermWork` 与旧显示名「燧岚终端台」遗留的开始菜单目录、快捷方式、安装目录、自启值、卸载项与右键菜单
+- 开始菜单目录统一为无空格的 `SigxorTermWork`，目录内同时创建「燧岚工作台」与「Sigxor Term Work」两个快捷方式，开始菜单搜索任一名称都能找到；安装程序不再在开始菜单创建卸载快捷方式，卸载改走 Windows「设置 > 应用」；桌面快捷方式为可选组件且默认不勾选
+- 调试与覆盖环境变量前缀由 `TERMWORK_` 改为 `SIGXORTERMWORK_`（`SIGXORTERMWORK_DATA_DIR`、`SIGXORTERMWORK_WEBUI_URL`、`SIGXORTERMWORK_WEBUI_DEVTOOLS`、`SIGXORTERMWORK_WEBVIEW2_USER_DATA_FOLDER`、`SIGXORTERMWORK_SESSION_ID`、`SIGXORTERMWORK_UPDATE_MANIFEST` 与终端标记 `SIGXORTERMWORK`）
 
 ## [1.2.17] - 2026-12-29
 

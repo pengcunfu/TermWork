@@ -1,6 +1,6 @@
 export type ThemeMode = 'dark' | 'light'
 
-const STORAGE_KEY = 'termwork.theme'
+const STORAGE_KEY = 'sigxortermwork.theme'
 
 export function loadStoredTheme(): ThemeMode {
   try {

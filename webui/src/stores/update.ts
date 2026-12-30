@@ -4,7 +4,7 @@ import { rpc } from '@/bridge/rpc'
 import type { UpdateCheckResult } from '@/bridge/contracts'
 import { useAppStore } from '@/stores/app'
 
-const AUTO_CHECK_KEY = 'termwork.update.autoCheck'
+const AUTO_CHECK_KEY = 'sigxortermwork.update.autoCheck'
 
 function loadAutoCheck(): boolean {
   try {

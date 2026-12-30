@@ -1,14 +1,14 @@
 import { defineStore } from 'pinia'
 import { applyDocumentTheme, loadStoredTheme, storeTheme, type ThemeMode } from '@/utils/theme'
 
-const WORD_WRAP_KEY = 'termwork.wordWrap'
-const RAIL_MODE_KEY = 'termwork.workspaceRailMode'
-const GIT_QUICK_DIFF_KEY = 'termwork.git.quickDiff'
-const GIT_BLAME_KEY = 'termwork.git.blame'
-const RAIL_WIDTH_KEY = 'termwork.workspaceRailWidth'
-const HIDDEN_DIRS_KEY = 'termwork.hiddenDirs'
-const AUTO_RECLAIM_KEY = 'termwork.autoReclaimTerminals'
-const RECLAIM_MINUTES_KEY = 'termwork.terminalReclaimMinutes'
+const WORD_WRAP_KEY = 'sigxortermwork.wordWrap'
+const RAIL_MODE_KEY = 'sigxortermwork.workspaceRailMode'
+const GIT_QUICK_DIFF_KEY = 'sigxortermwork.git.quickDiff'
+const GIT_BLAME_KEY = 'sigxortermwork.git.blame'
+const RAIL_WIDTH_KEY = 'sigxortermwork.workspaceRailWidth'
+const HIDDEN_DIRS_KEY = 'sigxortermwork.hiddenDirs'
+const AUTO_RECLAIM_KEY = 'sigxortermwork.autoReclaimTerminals'
+const RECLAIM_MINUTES_KEY = 'sigxortermwork.terminalReclaimMinutes'
 
 export const RECLAIM_MINUTES_DEFAULT = 10
 export const RECLAIM_MINUTES_MIN = 1
