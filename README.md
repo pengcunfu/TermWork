@@ -110,15 +110,15 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 ### 常用命令
 
 ```bash
-make webui        # 构建 Vue 单页（首次自动 npm install）
+cd webui && npm run build        # 构建 Vue 单页（首次自动 npm install）
 make build        # Release 构建整个解决方案
 make run          # Debug 构建并启动
 make test         # xunit 单元测试（含 ConPTY 集成测试）
-make publish      # 单文件发布 -> publish/win-x64/SigxorWorkbench.exe
-make package      # 便携 zip + NSIS 安装程序 -> publish/release/
+make publish-zip      # 单文件发布 -> publish/win-x64/SigxorWorkbench.exe
+make publish      # 便携 zip + NSIS 安装程序 -> publish/release/
 make verify       # 校验 VERSION / csproj / CHANGELOG 一致
 make release      # 校验后打 v<VER> 标签并推送，触发 GitHub Actions 发布
-make bump-version # 仅递增版本号并同步 VERSION / csproj
+.\scripts\bump-version.ps1 # 仅递增版本号并同步 VERSION / csproj
 ```
 
 前端开发时可在 `webui/` 运行 `npm run dev`，再以环境变量 `SIGXORWORKBENCH_WEBUI_URL=http://localhost:5173` 启动宿主直接加载 dev server；`SIGXORWORKBENCH_WEBUI_DEVTOOLS=1` 打开 DevTools。

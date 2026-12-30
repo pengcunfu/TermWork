@@ -46,20 +46,17 @@ VITE_PORT ?= 53917
 # ============================================================
 .DEFAULT_GOAL := help
 
-.PHONY: help build run run-prod test publish package bump-version verify release clean webui
+.PHONY: help build run test publish-zip publish verify release clean
 
 help:
 	@echo "SigxorWorkbench - available commands"
 	@echo "$(if $(VER),  current version: $(VER),[warn] VERSION file missing)"
 	@echo ""
-	@echo "  make webui        Build the Vue single-page shell (webui/dist)"
 	@echo "  make build        Build webui then the solution ($(CONFIG))"
 	@echo "  make run          Run the WPF host (Debug) against the Vite dev server (fast, HMR)"
-	@echo "  make run-prod     Build webui, then run the WPF host (Debug) with embedded assets"
 	@echo "  make test         Run the xunit suite (SigxorWorkbench.Tests)"
-	@echo "  make publish      Single-file publish -> $(PUBLISH_DIR)/"
-	@echo "  make package      Portable zip + NSIS installer -> $(RELEASE_DIR)/"
-	@echo "  make bump-version Bump version only (VERSION + csproj; CHANGELOG written separately)"
+	@echo "  make publish-zip  Single-file publish -> $(PUBLISH_DIR)/"
+	@echo "  make publish      Portable zip + NSIS installer -> $(RELEASE_DIR)/"
 	@echo "  make verify       Check VERSION / SigxorWorkbench.csproj / CHANGELOG agree"
 	@echo "  make release      verify, then tag v<VER> and push (starts the CI release)"
 	@echo "  make clean        Remove build output"
@@ -67,11 +64,9 @@ help:
 	@echo "  setup directory: $(RELEASE_DIR)"
 	@echo "  CONFIG overrides the build configuration (default: Release)"
 
-webui:
-	@cd webui && { [ -d node_modules ] || npm install --no-audit --no-fund; } && npm run build
-
-build: webui
+build:
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/stop-app.ps1 -Configuration $(CONFIG)
+	@cd webui && { [ -d node_modules ] || npm install --no-audit --no-fund; } && npm run build
 	@dotnet build SigxorWorkbench.slnx -c $(CONFIG) --nologo
 
 # Fast dev loop: start Vite dev server (same as `npm run dev`) and point the
@@ -104,24 +99,20 @@ run:
 	echo "[ok] Vite dev server: http://127.0.0.1:$(VITE_PORT)/"; \
 	SIGXORWORKBENCH_WEBUI_URL="http://127.0.0.1:$(VITE_PORT)/" dotnet run --project $(CSPROJ) -c Debug
 
-run-prod: webui
-	@dotnet run --project $(CSPROJ) -c Debug
-
 test:
 	@dotnet test SigxorWorkbench.Tests/SigxorWorkbench.Tests.csproj -c $(CONFIG) --nologo
 
-publish: webui
+publish-zip:
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/stop-app.ps1 -Configuration $(CONFIG)
+	@cd webui && { [ -d node_modules ] || npm install --no-audit --no-fund; } && npm run build
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1 $(ARGS)
 	@echo "[ok] published -> $(PUBLISH_DIR)"
 
-package: webui
+publish:
+	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/stop-app.ps1 -Configuration $(CONFIG)
+	@cd webui && { [ -d node_modules ] || npm install --no-audit --no-fund; } && npm run build
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1 -OutputDir $(RELEASE_DIR) $(ARGS)
 	@echo "[ok] release -> $(RELEASE_DIR)"
-
-# Bump VERSION / csproj only. CHANGELOG.md is written separately before commit.
-bump-version:
-	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/bump-version.ps1 $(BUMP_ARGS)
 
 verify:
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/verify-version.ps1 $(ARGS)

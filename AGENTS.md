@@ -16,7 +16,7 @@
 
 1. 前后端契约改动必须两处同步：`webui/src/bridge/contracts.ts` 与 `SigxorWorkbench/WebShell/WebShellBridge.cs` 的 `DispatchAsync` switch。
 2. Makefile 保持纯 ASCII（`LC_ALL=C grep -c '[^ -~	]' Makefile` 必须为 0）。
-3. 版本与变更记录分开维护：`make bump-version` 只改根 `VERSION` 和 `SigxorWorkbench/SigxorWorkbench.csproj` 的 `<Version>`，**不会动 `CHANGELOG.md`**。`CHANGELOG.md` 顶部条目由 AI 在提交前补写，写明本次用户可见的「新增 / 修复 / 变更」，禁止只写「常规升级发布」之类占位。`make verify` 校验三处一致，提交前必须通过。
+3. 版本与变更记录分开维护：`.\scripts\bump-version.ps1` 只改根 `VERSION` 和 `SigxorWorkbench/SigxorWorkbench.csproj` 的 `<Version>`，**不会动 `CHANGELOG.md`**。`CHANGELOG.md` 顶部条目由 AI 在提交前补写，写明本次用户可见的「新增 / 修复 / 变更」，禁止只写「常规升级发布」之类占位。`make verify` 校验三处一致，提交前必须通过。
 4. 中文提交信息，不附加任何 AI 署名。
 5. 终端安全相关改动（ConPTY 启动参数、进程树回收、路径越界校验）必须跑 `make test`；`STARTF_USESTDHANDLES` + 空句柄是子进程挂接伪控制台的必要条件，不要删。
 6. Git 命令一律走 `GitCli`（串行、超时、`-z`、`core.quotepath=false`），不要在别处直接 `Process.Start("git")`。
@@ -29,10 +29,9 @@
 
 ```bash
 make run         # 日常开发：启动 Vite dev server + Debug 启动（不构建 webui，前端热更新）
-make run-prod    # 构建 webui 后 Debug 启动（使用嵌入资源）
 make test        # 单元测试（Release）
-make publish     # 单文件发布（框架依赖）
-make package     # 便携 zip + NSIS 安装程序 -> publish/release/
+make publish-zip     # 单文件发布（框架依赖）
+make publish     # 便携 zip + NSIS 安装程序 -> publish/release/
 make verify      # 版本一致性校验
 make release     # verify 后打 v<VER> 标签并推送，触发 GitHub Actions 发布
 ```
