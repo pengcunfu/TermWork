@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="SigxorWorkbench.Core/SigxorWorkbench.Core.csproj" />
+  <Project Path="SigxorWorkbench.Tests/SigxorWorkbench.Tests.csproj" />
+  <Project Path="SigxorWorkbench/SigxorWorkbench.csproj" />
+</Solution>

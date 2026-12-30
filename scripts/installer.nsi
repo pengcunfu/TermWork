@@ -1,8 +1,8 @@
-﻿; SigxorTermWork installer (NSIS 3, Unicode).
+﻿; SigxorWorkbench installer (NSIS 3, Unicode).
 ;
-; Per-user install to %LOCALAPPDATA%\Programs\SigxorTermWork, no elevation needed.
-; User data stays in Documents\FNSoftware\SigxorTermWork and is only removed when the
-; user confirms during uninstall.
+; Per-user install to %LOCALAPPDATA%\Programs\SigxorWorkbench, no elevation needed.
+; User data stays in Documents\FNSoftware\SigxorWorkbench and is only removed when the
+; user confirms during uninstall (legacy SigxorTermWork and TermWork directories are kept intact).
 ;
 ; Build with:
 ;   makensis /DAPP_VERSION=0.1.0 /DSOURCE_EXE=... /DOUTFILE=... installer.nsi
@@ -26,7 +26,7 @@ ManifestSupportedOS Win10
     !error "OUTFILE is required"
 !endif
 !ifndef APP_EXE
-    !define APP_EXE "SigxorTermWork.exe"
+    !define APP_EXE "SigxorWorkbench.exe"
 !endif
 !ifndef LICENSE_FILE
     !define LICENSE_FILE "..\LICENSE"
@@ -35,24 +35,31 @@ ManifestSupportedOS Win10
     !define NOTICE_FILE "..\NOTICE"
 !endif
 !ifndef ICON_FILE
-    !define ICON_FILE "..\SigxorTermWork\Resources\icon.ico"
+    !define ICON_FILE "..\SigxorWorkbench\Resources\icon.ico"
 !endif
 
-!define APP_NAME "SigxorTermWork"
+!define APP_NAME "SigxorWorkbench"
 !define APP_DISPLAY_NAME "燧岚工作台"
-!define APP_SEARCH_ALIAS "Sigxor Term Work"
 !define PRODUCT_PUBLISHER "燧岚"
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
-!define SHORTCUT_DESC "SigxorTermWork 燧岚工作台：多终端与多工作空间管理"
+!define SHORTCUT_DESC "SigxorWorkbench 燧岚工作台：多终端与多工作空间管理"
 
-; 旧标识 / 旧显示名（仅用于安装与卸载清理，BRAND-08）
-!define APP_LEGACY_APP_NAME "TermWork"
+; 旧标识 / 旧显示名 / 旧英文别名（仅用于安装与卸载清理，BRAND-05、BRAND-08）
+!define APP_LEGACY_NAME "SigxorTermWork"
+!define APP_LEGACY_NAME_2 "TermWork"
+!define APP_LEGACY_ALIAS "Sigxor Term Work"
+!define APP_LEGACY_ALIAS_2 "TermDeck"
 !define APP_LEGACY_DISPLAY_NAME "燧岚终端台"
-!define APP_LEGACY_ALIAS "TermDeck"
-!define APP_LEGACY_EXE "TermWork.exe"
-!define LEGACY_INSTALL_DIR "$LOCALAPPDATA\Programs\${APP_LEGACY_APP_NAME}"
-!define LEGACY_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_LEGACY_APP_NAME}"
+!define APP_LEGACY_EXE "SigxorTermWork.exe"
+!define APP_LEGACY_EXE_2 "TermWork.exe"
+!define APP_LEGACY_EXE_3 "燧岚终端台.exe"
+!define LEGACY_INSTALL_DIR "$LOCALAPPDATA\Programs\${APP_LEGACY_NAME}"
+!define LEGACY_INSTALL_DIR_2 "$LOCALAPPDATA\Programs\${APP_LEGACY_NAME_2}"
+!define LEGACY_INSTALL_DIR_3 "$LOCALAPPDATA\Programs\${APP_LEGACY_DISPLAY_NAME}"
+!define LEGACY_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_LEGACY_NAME}"
+!define LEGACY_UNINST_KEY_2 "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_LEGACY_NAME_2}"
+!define LEGACY_UNINST_KEY_3 "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_LEGACY_DISPLAY_NAME}"
 !define UNINST_EXE "Uninstall.exe"
 
 Name "${APP_DISPLAY_NAME} ${APP_VERSION}"
@@ -89,6 +96,52 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "© 2026 pengcunfu <contact@fireneb.
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
+
+; 清理某个开始菜单目录中本程序创建过的快捷方式（当前与历史标识 / 英文别名 / 旧显示名 / 卸载入口），
+; 目录内的其他用户快捷方式保留（RMDir 只在目录为空时删除目录）。
+!macro CleanStartMenuFolder FOLDER
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_DISPLAY_NAME}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_NAME}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_LEGACY_NAME}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_LEGACY_NAME_2}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_LEGACY_ALIAS}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_LEGACY_ALIAS_2}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_LEGACY_DISPLAY_NAME}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\卸载.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\卸载 ${APP_DISPLAY_NAME}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\卸载 ${APP_LEGACY_DISPLAY_NAME}.lnk"
+    RMDir "$SMPROGRAMS\${FOLDER}"
+!macroend
+
+; 清理历史桌面快捷方式（当前与历史标识 / 英文别名 / 旧显示名）。
+!macro CleanDesktopShortcuts
+    Delete "$DESKTOP\${APP_DISPLAY_NAME}.lnk"
+    Delete "$DESKTOP\${APP_NAME}.lnk"
+    Delete "$DESKTOP\${APP_LEGACY_NAME}.lnk"
+    Delete "$DESKTOP\${APP_LEGACY_NAME_2}.lnk"
+    Delete "$DESKTOP\${APP_LEGACY_ALIAS}.lnk"
+    Delete "$DESKTOP\${APP_LEGACY_ALIAS_2}.lnk"
+    Delete "$DESKTOP\${APP_LEGACY_DISPLAY_NAME}.lnk"
+!macroend
+
+; 清理旧安装目录：先删文件再 RMDir。
+!macro CleanLegacyInstallDir DIR EXE
+    Delete "${DIR}\${EXE}.bak"
+    Delete "${DIR}\${EXE}.rollback"
+    Delete "${DIR}\.update_ok"
+    Delete "${DIR}\${EXE}"
+    Delete "${DIR}\NOTICE"
+    Delete "${DIR}\LICENSE"
+    Delete "${DIR}\${UNINST_EXE}"
+    RMDir "${DIR}"
+!macroend
+
+; 清理资源管理器右键菜单键（新标识与旧标识）。
+!macro CleanContextMenu Key
+    DeleteRegKey HKCU "Software\Classes\Directory\shell\${Key}"
+    DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\${Key}"
+    DeleteRegKey HKCU "Software\Classes\Drive\shell\${Key}"
+!macroend
 
 ; ---------------------------------------------------------------------------
 ; Init: verify 64-bit Windows, check runtimes.
@@ -147,12 +200,24 @@ Section "主程序" SecMain
     SectionIn RO
     SetShellVarContext current
 
-    ; Close the running app (gracefully first, then force) only when installation
-    ; actually begins, so opening the installer never kills a running instance.
+    ; Close the running app (new and legacy names; gracefully first, then force)
+    ; only when installation actually begins, so opening the installer never kills a running instance.
     nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_2}" /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_3}" /T'
     Pop $0
     Sleep 1200
     nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /F /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /F /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_2}" /F /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_3}" /F /T'
     Pop $0
     Sleep 300
 
@@ -163,52 +228,42 @@ Section "主程序" SecMain
     File "/oname=NOTICE" "${NOTICE_FILE}"
     File "/oname=LICENSE" "${LICENSE_FILE}"
 
+    ; 移除同目录可能残留的旧文件名程序文件
+    Delete "$INSTDIR\${APP_LEGACY_EXE}"
+    Delete "$INSTDIR\${APP_LEGACY_EXE_2}"
+    Delete "$INSTDIR\${APP_LEGACY_EXE_3}"
+
     WriteUninstaller "$INSTDIR\${UNINST_EXE}"
 
-    ; 清理旧显示名「燧岚终端台」与旧标识 TermWork 遗留的开始菜单目录、快捷方式与桌面快捷方式（BRAND-08）
-    Delete "$DESKTOP\${APP_LEGACY_DISPLAY_NAME}.lnk"
-    Delete "$DESKTOP\燧岚工作台.lnk"
-    Delete "$DESKTOP\${APP_LEGACY_APP_NAME}.lnk"
-    Delete "$DESKTOP\${APP_LEGACY_ALIAS}.lnk"
-    Delete "$DESKTOP\${APP_SEARCH_ALIAS}.lnk"
+    ; 清理旧标识（SigxorTermWork / TermWork）、旧英文别名（Sigxor Term Work / TermDeck）、
+    ; 旧显示名（燧岚终端台）与历史桌面快捷方式（BRAND-05、BRAND-08）。
+    !insertmacro CleanStartMenuFolder "${APP_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_NAME_2}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_DISPLAY_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_DISPLAY_NAME}"
+    !insertmacro CleanDesktopShortcuts
 
-    Delete "$SMPROGRAMS\${APP_LEGACY_DISPLAY_NAME}\*.lnk"
-    RMDir "$SMPROGRAMS\${APP_LEGACY_DISPLAY_NAME}"
-    Delete "$SMPROGRAMS\燧岚工作台\*.lnk"
-    RMDir "$SMPROGRAMS\燧岚工作台"
-    Delete "$SMPROGRAMS\${APP_LEGACY_APP_NAME}\*.lnk"
-    RMDir "$SMPROGRAMS\${APP_LEGACY_APP_NAME}"
+    ; 清理旧标识遗留：旧安装目录、自启值、卸载项与右键菜单
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR}" "${APP_LEGACY_EXE}"
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR_2}" "${APP_LEGACY_EXE_2}"
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR_3}" "${APP_LEGACY_EXE_3}"
 
-    ; 清理旧标识 TermWork 遗留：旧实例、安装目录、自启值、卸载项与右键菜单
-    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /T'
-    Pop $0
-    Sleep 800
-    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /F /T'
-    Pop $0
-    Sleep 300
-
-    Delete "${LEGACY_INSTALL_DIR}\${APP_LEGACY_EXE}.bak"
-    Delete "${LEGACY_INSTALL_DIR}\${APP_LEGACY_EXE}.rollback"
-    Delete "${LEGACY_INSTALL_DIR}\.update_ok"
-    Delete "${LEGACY_INSTALL_DIR}\${APP_LEGACY_EXE}"
-    Delete "${LEGACY_INSTALL_DIR}\NOTICE"
-    Delete "${LEGACY_INSTALL_DIR}\LICENSE"
-    Delete "${LEGACY_INSTALL_DIR}\${UNINST_EXE}"
-    RMDir "${LEGACY_INSTALL_DIR}"
-
-    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_APP_NAME}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_NAME}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_NAME_2}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_DISPLAY_NAME}"
     DeleteRegKey HKCU "${LEGACY_UNINST_KEY}"
-    DeleteRegKey HKCU "Software\Classes\Directory\shell\${APP_LEGACY_APP_NAME}"
-    DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\${APP_LEGACY_APP_NAME}"
-    DeleteRegKey HKCU "Software\Classes\Drive\shell\${APP_LEGACY_APP_NAME}"
+    DeleteRegKey HKCU "${LEGACY_UNINST_KEY_2}"
+    DeleteRegKey HKCU "${LEGACY_UNINST_KEY_3}"
+    !insertmacro CleanContextMenu "${APP_LEGACY_NAME}"
+    !insertmacro CleanContextMenu "${APP_LEGACY_NAME_2}"
+    !insertmacro CleanContextMenu "${APP_LEGACY_ALIAS_2}"
+    !insertmacro CleanContextMenu "${APP_LEGACY_DISPLAY_NAME}"
 
-    ; 开始菜单目录统一为无空格的 SigxorTermWork；目录内只放「燧岚工作台」与
-    ; 「Sigxor Term Work」两个启动快捷方式。不创建卸载快捷方式，卸载走
-    ; Windows「设置 > 应用」中的卸载项。
+    ; 开始菜单目录统一为无空格的 SigxorWorkbench；目录内只放「燧岚工作台.lnk」一个启动快捷方式
+    ; （BRAND-05，英文搜索别名已废弃）。不创建卸载快捷方式，卸载走 Windows「设置 > 应用」。
     CreateDirectory "$SMPROGRAMS\${APP_NAME}"
-    Delete "$SMPROGRAMS\${APP_NAME}\*.lnk"
     CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_DISPLAY_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0 SW_SHOWNORMAL "" "${SHORTCUT_DESC}"
-    CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_SEARCH_ALIAS}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0 SW_SHOWNORMAL "" "${SHORTCUT_DESC}"
 
     WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "DisplayName" "${APP_DISPLAY_NAME}"
     WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "DisplayVersion" "${APP_VERSION}"
@@ -261,30 +316,31 @@ Section "Uninstall"
 
     nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /T'
     Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_2}" /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_3}" /T'
+    Pop $0
     Sleep 800
     nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /F /T'
     Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /F /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_2}" /F /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_3}" /F /T'
+    Pop $0
     Sleep 300
 
-    Delete "$DESKTOP\${APP_DISPLAY_NAME}.lnk"
-    Delete "$DESKTOP\${APP_SEARCH_ALIAS}.lnk"
-    Delete "$DESKTOP\${APP_LEGACY_DISPLAY_NAME}.lnk"
-    Delete "$DESKTOP\燧岚工作台.lnk"
-    Delete "$DESKTOP\${APP_LEGACY_APP_NAME}.lnk"
-    Delete "$DESKTOP\${APP_LEGACY_ALIAS}.lnk"
+    !insertmacro CleanDesktopShortcuts
 
-    Delete "$SMPROGRAMS\${APP_NAME}\${APP_DISPLAY_NAME}.lnk"
-    Delete "$SMPROGRAMS\${APP_NAME}\${APP_SEARCH_ALIAS}.lnk"
-    Delete "$SMPROGRAMS\${APP_NAME}\卸载.lnk"
-    Delete "$SMPROGRAMS\${APP_NAME}\${APP_LEGACY_APP_NAME}.lnk"
-    RMDir "$SMPROGRAMS\${APP_NAME}"
-
-    Delete "$SMPROGRAMS\${APP_LEGACY_DISPLAY_NAME}\*.lnk"
-    RMDir "$SMPROGRAMS\${APP_LEGACY_DISPLAY_NAME}"
-    Delete "$SMPROGRAMS\燧岚工作台\*.lnk"
-    RMDir "$SMPROGRAMS\燧岚工作台"
-    Delete "$SMPROGRAMS\${APP_LEGACY_APP_NAME}\*.lnk"
-    RMDir "$SMPROGRAMS\${APP_LEGACY_APP_NAME}"
+    ; 当前与旧标识 / 旧别名 / 旧显示名的开始菜单目录与快捷方式
+    !insertmacro CleanStartMenuFolder "${APP_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_NAME_2}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_DISPLAY_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_DISPLAY_NAME}"
 
     Delete "$INSTDIR\${APP_EXE}"
     Delete "$INSTDIR\NOTICE"
@@ -294,34 +350,27 @@ Section "Uninstall"
 
     DeleteRegKey HKCU "${PRODUCT_UNINST_KEY}"
     DeleteRegKey HKCU "${LEGACY_UNINST_KEY}"
+    DeleteRegKey HKCU "${LEGACY_UNINST_KEY_2}"
+    DeleteRegKey HKCU "${LEGACY_UNINST_KEY_3}"
     DeleteRegValue HKCU "${RUN_KEY}" "${APP_NAME}"
-    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_APP_NAME}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_NAME}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_NAME_2}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_DISPLAY_NAME}"
 
     ; 清理右键菜单（新标识与旧标识）
-    DeleteRegKey HKCU "Software\Classes\Directory\shell\${APP_NAME}"
-    DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\${APP_NAME}"
-    DeleteRegKey HKCU "Software\Classes\Drive\shell\${APP_NAME}"
-    DeleteRegKey HKCU "Software\Classes\Directory\shell\${APP_LEGACY_APP_NAME}"
-    DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\${APP_LEGACY_APP_NAME}"
-    DeleteRegKey HKCU "Software\Classes\Drive\shell\${APP_LEGACY_APP_NAME}"
+    !insertmacro CleanContextMenu "${APP_NAME}"
+    !insertmacro CleanContextMenu "${APP_LEGACY_NAME}"
+    !insertmacro CleanContextMenu "${APP_LEGACY_NAME_2}"
+    !insertmacro CleanContextMenu "${APP_LEGACY_ALIAS_2}"
+    !insertmacro CleanContextMenu "${APP_LEGACY_DISPLAY_NAME}"
 
-    ; 旧标识 TermWork 遗留的安装目录与进程
-    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /T'
-    Pop $0
-    Sleep 400
-    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /F /T'
-    Pop $0
-    Delete "${LEGACY_INSTALL_DIR}\${APP_LEGACY_EXE}.bak"
-    Delete "${LEGACY_INSTALL_DIR}\${APP_LEGACY_EXE}.rollback"
-    Delete "${LEGACY_INSTALL_DIR}\.update_ok"
-    Delete "${LEGACY_INSTALL_DIR}\${APP_LEGACY_EXE}"
-    Delete "${LEGACY_INSTALL_DIR}\NOTICE"
-    Delete "${LEGACY_INSTALL_DIR}\LICENSE"
-    Delete "${LEGACY_INSTALL_DIR}\${UNINST_EXE}"
-    RMDir "${LEGACY_INSTALL_DIR}"
+    ; 旧标识遗留的安装目录与程序文件
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR}" "${APP_LEGACY_EXE}"
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR_2}" "${APP_LEGACY_EXE_2}"
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR_3}" "${APP_LEGACY_EXE_3}"
 
     MessageBox MB_YESNO|MB_ICONQUESTION \
-        "是否同时删除用户配置与数据？$\r$\n$\r$\n包括 文档\FNSoftware\SigxorTermWork（工作空间列表、会话与缓存）。$\r$\n选择「否」将保留这些数据，重新安装后可继续使用。" \
+        "是否同时删除用户配置与数据？$\r$\n$\r$\n包括 文档\FNSoftware\SigxorWorkbench（工作空间列表、会话与缓存）。$\r$\n选择「否」将保留这些数据，重新安装后可继续使用。" \
         /SD IDNO IDNO +2
-    RMDir /r "$DOCUMENTS\FNSoftware\SigxorTermWork"
+    RMDir /r "$DOCUMENTS\FNSoftware\SigxorWorkbench"
 SectionEnd

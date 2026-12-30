@@ -1,6 +1,6 @@
 # Git 面板对齐 VS Code 分期任务
 
-目标：把 SigxorTermWork 的 Git 面板做到与 VS Code 源代码管理面板一致的核心功能与交互体验。所有 Git 命令走 `GitCli`，前后端契约同步修改 `webui/src/bridge/contracts.ts` 与 `SigxorTermWork/WebShell/WebShellBridge.cs`。
+目标：把 SigxorWorkbench 的 Git 面板做到与 VS Code 源代码管理面板一致的核心功能与交互体验。所有 Git 命令走 `GitCli`，前后端契约同步修改 `webui/src/bridge/contracts.ts` 与 `SigxorWorkbench/WebShell/WebShellBridge.cs`。
 
 ## 第一期：核心日常体验
 

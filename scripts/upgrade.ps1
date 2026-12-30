@@ -1,18 +1,18 @@
-# Upgrade a production SigxorTermWork install by running the NSIS setup silently:
+# Upgrade a production SigxorWorkbench install by running the NSIS setup silently:
 #   backup old exe -> setup /S -> verify new exe -> start new version.
 # The setup stops the running instance, installs to the recorded InstallLocation
-# (or %LOCALAPPDATA%\Programs\SigxorTermWork), and writes the uninstall registry keys.
+# (or %LOCALAPPDATA%\Programs\SigxorWorkbench), and writes the uninstall registry keys.
 # If the new exe fails to start, the old exe is restored and started again.
 #
 # Usage:
 #   .\scripts\upgrade.ps1 -ReleaseDir publish\release
-#   .\scripts\upgrade.ps1 -Setup publish\release\SigxorTermWork-0.2.3-win-x64-setup.exe
+#   .\scripts\upgrade.ps1 -Setup publish\release\SigxorWorkbench-0.2.3-win-x64-setup.exe
 #   .\scripts\upgrade.ps1 -ReleaseDir publish\release -DryRun
 #
-# If this script is started from a terminal hosted by SigxorTermWork itself, the
+# If this script is started from a terminal hosted by SigxorWorkbench itself, the
 # installer's taskkill /T would kill the script and the setup mid-upgrade.
 # In that case the script relaunches itself as a detached worker (spawned by
-# WmiPrvSE, outside SigxorTermWork's process tree and ConPTY job object) and exits.
+# WmiPrvSE, outside SigxorWorkbench's process tree and ConPTY job object) and exits.
 #
 # Keep this script ASCII-only for Windows PowerShell 5.1.
 
@@ -62,7 +62,7 @@ function Step([string]$Message) {
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 # Read the exe name from the project instead of duplicating it here.
-$project = Join-Path $root 'SigxorTermWork\SigxorTermWork.csproj'
+$project = Join-Path $root 'SigxorWorkbench\SigxorWorkbench.csproj'
 [xml]$projectXml = [System.IO.File]::ReadAllText($project, [System.Text.Encoding]::UTF8)
 $assemblyName = $projectXml.Project.PropertyGroup.AssemblyName
 if (-not $assemblyName) {
@@ -95,20 +95,26 @@ if (-not (Test-Path -LiteralPath $Setup -PathType Leaf)) {
 $appExe = Join-Path $ReleaseDir "app-publish\$assemblyName.exe"
 
 function Get-InstallDir {
-    $regPath = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\SigxorTermWork'
-    try {
-        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regPath)
-        if ($key) {
-            $loc = $key.GetValue('InstallLocation')
-            $key.Close()
-            if ($loc) {
-                return [System.IO.Path]::GetFullPath([string]$loc)
+    $regPaths = @(
+        'Software\Microsoft\Windows\CurrentVersion\Uninstall\SigxorWorkbench',
+        'Software\Microsoft\Windows\CurrentVersion\Uninstall\SigxorTermWork',
+        'Software\Microsoft\Windows\CurrentVersion\Uninstall\TermWork'
+    )
+    foreach ($regPath in $regPaths) {
+        try {
+            $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regPath)
+            if ($key) {
+                $loc = $key.GetValue('InstallLocation')
+                $key.Close()
+                if ($loc) {
+                    return [System.IO.Path]::GetFullPath([string]$loc)
+                }
             }
+        } catch {
+            # Try the next registry key.
         }
-    } catch {
-        # Fall back to the default per-user location.
     }
-    return (Join-Path $env:LOCALAPPDATA 'Programs\SigxorTermWork')
+    return (Join-Path $env:LOCALAPPDATA 'Programs\SigxorWorkbench')
 }
 
 $installDir = Get-InstallDir
@@ -188,7 +194,7 @@ if ($DryRun) {
     exit 0
 }
 
-# Running from a SigxorTermWork terminal: the installer kills SigxorTermWork's process tree
+# Running from a SigxorWorkbench terminal: the installer kills SigxorWorkbench's process tree
 # (and its ConPTY job object), which would kill this script and the setup.
 # Relaunch as a detached worker through WMI and exit so the upgrade survives.
 if (-not $Detached -and (Test-AncestorProcess "$assemblyName.exe")) {
@@ -234,7 +240,7 @@ if (Test-Path -LiteralPath $targetExe -PathType Leaf) {
 Step "running silent install: $Setup /S"
 try {
     # Do NOT use Start-Process -Wait: it also waits for child processes, and the
-    # setup starts the new SigxorTermWork.exe, which never exits. Wait only for setup.
+    # setup starts the new SigxorWorkbench.exe, which never exits. Wait only for setup.
     $setupProc = Start-Process -FilePath $Setup -ArgumentList '/S' -PassThru
     $setupProc.WaitForExit()
     $setupExit = $setupProc.ExitCode

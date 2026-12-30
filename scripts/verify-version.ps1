@@ -1,11 +1,11 @@
-# Check that VERSION / SigxorTermWork.csproj / CHANGELOG.md agree.
+# Check that VERSION / SigxorWorkbench.csproj / CHANGELOG.md agree.
 # Usage: .\scripts\verify-version.ps1
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 $versionPath = Join-Path $root 'VERSION'
-$csprojPath = Join-Path $root 'SigxorTermWork\SigxorTermWork.csproj'
+$csprojPath = Join-Path $root 'SigxorWorkbench\SigxorWorkbench.csproj'
 $changelogPath = Join-Path $root 'CHANGELOG.md'
 
 $failures = @()
@@ -18,7 +18,7 @@ if ($version -notmatch '^\d+\.\d+\.\d+$') {
 [xml]$projectXml = [System.IO.File]::ReadAllText($csprojPath, [System.Text.Encoding]::UTF8)
 $csprojVersion = $projectXml.Project.PropertyGroup.Version
 if ($csprojVersion -ne $version) {
-    $failures += "SigxorTermWork.csproj Version ($csprojVersion) != VERSION ($version)"
+    $failures += "SigxorWorkbench.csproj Version ($csprojVersion) != VERSION ($version)"
 }
 
 $changelog = Get-Content $changelogPath -Raw -Encoding UTF8

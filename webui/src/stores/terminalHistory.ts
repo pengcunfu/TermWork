@@ -18,7 +18,7 @@ export interface TerminalHistoryEntry {
   reclaimedAt: number
 }
 
-const STORAGE_KEY = 'sigxortermwork.terminalHistory.v1'
+const STORAGE_KEY = 'sigxorworkbench.terminalHistory.v1'
 const MAX_ENTRIES = 100
 
 function isValidNode(node: unknown): node is SerializedNode {

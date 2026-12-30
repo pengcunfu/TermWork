@@ -3,12 +3,12 @@
 #   .\scripts\package-release.ps1
 #   .\scripts\package-release.ps1 -OutputDir .\publish\release -NsisDir D:\App\Package\NSIS3.11
 # Output layout (default OutputDir = publish\release):
-#   SigxorTermWork-<ver>-win-x64.zip
-#   SigxorTermWork-<ver>-win-x64.zip.sha256
-#   SigxorTermWork-<ver>-win-x64.exe            (standalone exe used by self-update)
-#   SigxorTermWork-<ver>-win-x64.exe.sha256
-#   SigxorTermWork-<ver>-win-x64-setup.exe
-#   SigxorTermWork-<ver>-win-x64-setup.exe.sha256
+#   SigxorWorkbench-<ver>-win-x64.zip
+#   SigxorWorkbench-<ver>-win-x64.zip.sha256
+#   SigxorWorkbench-<ver>-win-x64.exe            (standalone exe used by self-update)
+#   SigxorWorkbench-<ver>-win-x64.exe.sha256
+#   SigxorWorkbench-<ver>-win-x64-setup.exe
+#   SigxorWorkbench-<ver>-win-x64-setup.exe.sha256
 
 param(
     [ValidateSet('Debug', 'Release')]
@@ -25,7 +25,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$project = Join-Path $root 'SigxorTermWork\SigxorTermWork.csproj'
+$project = Join-Path $root 'SigxorWorkbench\SigxorWorkbench.csproj'
 $versionPath = Join-Path $root 'VERSION'
 
 if (-not (Test-Path $versionPath)) {
@@ -145,7 +145,7 @@ if (-not $SkipInstaller) {
         -Destination (Join-Path $installerStage 'NOTICE') -Force
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE') `
         -Destination (Join-Path $installerStage 'LICENSE') -Force
-    Copy-Item -LiteralPath (Join-Path $root 'SigxorTermWork\Resources\icon.ico') `
+    Copy-Item -LiteralPath (Join-Path $root 'SigxorWorkbench\Resources\icon.ico') `
         -Destination (Join-Path $installerStage 'icon.ico') -Force
 
     $installerOutput = Join-Path $installerStage 'installer-output.exe'

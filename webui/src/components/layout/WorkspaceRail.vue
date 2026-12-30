@@ -30,7 +30,7 @@ const ITEM_GAP_LIST = 2
 
 const listMode = computed(() => layout.workspaceRailMode === 'list')
 
-const COLLAPSED_KEY = 'sigxortermwork.collapsedWorkspaces'
+const COLLAPSED_KEY = 'sigxorworkbench.collapsedWorkspaces'
 function loadCollapsed(): string[] {
   try {
     const raw = localStorage.getItem(COLLAPSED_KEY)

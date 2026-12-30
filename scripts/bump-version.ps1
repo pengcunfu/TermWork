@@ -1,4 +1,4 @@
-﻿# Bump SigxorTermWork version and keep VERSION / SigxorTermWork.csproj in sync.
+﻿# Bump SigxorWorkbench version and keep VERSION / SigxorWorkbench.csproj in sync.
 # CHANGELOG.md is intentionally NOT touched here; the release notes are
 # written manually (or by the AI assistant) before committing.
 # Usage:
@@ -26,7 +26,7 @@ if ([string]::IsNullOrWhiteSpace($Root)) {
 }
 
 $versionPath = Join-Path $root 'VERSION'
-$csprojPath = Join-Path $root 'SigxorTermWork\SigxorTermWork.csproj'
+$csprojPath = Join-Path $root 'SigxorWorkbench\SigxorWorkbench.csproj'
 
 $current = ([System.IO.File]::ReadAllText($versionPath, [System.Text.Encoding]::UTF8)).Trim()
 if ($current -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
@@ -57,7 +57,7 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 # 1) VERSION
 [System.IO.File]::WriteAllText($versionPath, "$new`n", $utf8NoBom)
 
-# 2) SigxorTermWork.csproj
+# 2) SigxorWorkbench.csproj
 $csproj = [System.IO.File]::ReadAllText($csprojPath, [System.Text.Encoding]::UTF8)
 $csproj = $csproj -replace '<Version>[^<]*</Version>', "<Version>$new</Version>"
 $csproj = $csproj -replace '<AssemblyVersion>[^<]*</AssemblyVersion>', "<AssemblyVersion>$asm</AssemblyVersion>"
@@ -68,7 +68,7 @@ $csproj = $csproj -replace '<InformationalVersion>[^<]*</InformationalVersion>',
 if ([string]::IsNullOrWhiteSpace($Root)) {
     $check = ([System.IO.File]::ReadAllText($csprojPath, [System.Text.Encoding]::UTF8))
     if ($check -notmatch [regex]::Escape("<Version>$new</Version>")) {
-        Write-Error "SigxorTermWork.csproj was not updated to $new"
+        Write-Error "SigxorWorkbench.csproj was not updated to $new"
         exit 1
     }
 }

@@ -576,8 +576,8 @@ function onDragStart(event: DragEvent, entry: FileEntry) {
   const absPath = fullPath(entry.path)
   // 保留单路径格式供终端插入路径使用；多选时附带全部相对路径供文件树内部移动使用
   const payload = JSON.stringify({ path: absPath, name: entry.name, isDir: entry.isDir })
-  event.dataTransfer.setData('application/x-sigxortermwork-path', payload)
-  event.dataTransfer.setData('application/x-sigxortermwork-tree-paths', JSON.stringify(paths))
+  event.dataTransfer.setData('application/x-sigxorworkbench-path', payload)
+  event.dataTransfer.setData('application/x-sigxorworkbench-tree-paths', JSON.stringify(paths))
   event.dataTransfer.setData('text/plain', absPath)
   event.dataTransfer.effectAllowed = 'copyMove'
   dragPaths.value = paths
@@ -590,7 +590,7 @@ function onDragEnd() {
 
 function hasTreeDrag(event: DragEvent): boolean {
   const types = event.dataTransfer?.types
-  return !!types && Array.from(types).includes('application/x-sigxortermwork-tree-paths')
+  return !!types && Array.from(types).includes('application/x-sigxorworkbench-tree-paths')
 }
 
 function onRowDragOver(event: DragEvent, entry: FileEntry) {
@@ -645,7 +645,7 @@ function onBodyDrop(event: DragEvent) {
 
 function takeDragPaths(event: DragEvent): string[] {
   try {
-    const raw = event.dataTransfer?.getData('application/x-sigxortermwork-tree-paths')
+    const raw = event.dataTransfer?.getData('application/x-sigxorworkbench-tree-paths')
     if (raw) {
       const parsed = JSON.parse(raw) as unknown
       if (Array.isArray(parsed)) return parsed.filter((p): p is string => typeof p === 'string')

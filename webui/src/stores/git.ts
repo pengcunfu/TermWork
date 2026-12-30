@@ -63,7 +63,7 @@ export interface WorkspaceGitState {
   commitMessage: string
 }
 
-const HISTORY_KEY = 'sigxortermwork.git.commitHistory'
+const HISTORY_KEY = 'sigxorworkbench.git.commitHistory'
 const HISTORY_LIMIT = 50
 
 function loadCommitHistory(): string[] {

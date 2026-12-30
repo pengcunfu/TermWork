@@ -1,5 +1,5 @@
 # ============================================================
-#  SigxorTermWork - build / release entry point
+#  SigxorWorkbench - build / release entry point
 #  Run `make` (or `make help`) for the target list.
 #
 #  KEEP THIS FILE PURE ASCII. GNU Make on Windows transcodes
@@ -26,8 +26,8 @@ endif
 # ============================================================
 #  CONFIG
 # ============================================================
-APP_ID      := SigxorTermWork
-CSPROJ      := SigxorTermWork/SigxorTermWork.csproj
+APP_ID      := SigxorWorkbench
+CSPROJ      := SigxorWorkbench/SigxorWorkbench.csproj
 RUNTIME     := win-x64
 
 PUBLISH_DIR := publish/$(RUNTIME)
@@ -40,7 +40,7 @@ PS ?= $(if $(wildcard C:/Program$(sp)Files/PowerShell/7/pwsh.exe),pwsh,powershel
 CONFIG ?= Release
 ARGS   ?=
 BUMP_ARGS ?=
-# Port used by the Vite dev server during `make run` (SIGXORTERMWORK_WEBUI_URL).
+# Port used by the Vite dev server during `make run` (SIGXORWORKBENCH_WEBUI_URL).
 VITE_PORT ?= 53917
 
 # ============================================================
@@ -49,18 +49,18 @@ VITE_PORT ?= 53917
 .PHONY: help build run run-prod test publish package bump-version verify release clean webui
 
 help:
-	@echo "SigxorTermWork - available commands"
+	@echo "SigxorWorkbench - available commands"
 	@echo "$(if $(VER),  current version: $(VER),[warn] VERSION file missing)"
 	@echo ""
 	@echo "  make webui        Build the Vue single-page shell (webui/dist)"
 	@echo "  make build        Build webui then the solution ($(CONFIG))"
 	@echo "  make run          Run the WPF host (Debug) against the Vite dev server (fast, HMR)"
 	@echo "  make run-prod     Build webui, then run the WPF host (Debug) with embedded assets"
-	@echo "  make test         Run the xunit suite (SigxorTermWork.Tests)"
+	@echo "  make test         Run the xunit suite (SigxorWorkbench.Tests)"
 	@echo "  make publish      Single-file publish -> $(PUBLISH_DIR)/"
 	@echo "  make package      Portable zip + NSIS installer -> $(RELEASE_DIR)/"
 	@echo "  make bump-version Bump version only (VERSION + csproj; CHANGELOG written separately)"
-	@echo "  make verify       Check VERSION / SigxorTermWork.csproj / CHANGELOG agree"
+	@echo "  make verify       Check VERSION / SigxorWorkbench.csproj / CHANGELOG agree"
 	@echo "  make release      verify, then tag v<VER> and push (starts the CI release)"
 	@echo "  make clean        Remove build output"
 	@echo ""
@@ -71,12 +71,14 @@ webui:
 	@cd webui && { [ -d node_modules ] || npm install --no-audit --no-fund; } && npm run build
 
 build: webui
-	@dotnet build SigxorTermWork.slnx -c $(CONFIG) --nologo
+	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/stop-app.ps1 -Configuration $(CONFIG)
+	@dotnet build SigxorWorkbench.slnx -c $(CONFIG) --nologo
 
 # Fast dev loop: start Vite dev server (same as `npm run dev`) and point the
-# WPF host at it via SIGXORTERMWORK_WEBUI_URL. No webui build per launch; frontend
+# WPF host at it via SIGXORWORKBENCH_WEBUI_URL. No webui build per launch; frontend
 # edits hot-reload. The dev server is stopped when the host exits.
 run:
+	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/stop-app.ps1 -Configuration Debug
 	@cd webui && { [ -d node_modules ] || npm install --no-audit --no-fund; }
 	@if [ ! -f webui/dist/index.html ]; then \
 		echo "[info] webui/dist missing, building once..."; \
@@ -100,15 +102,16 @@ run:
 		sleep 0.2; \
 	done; \
 	echo "[ok] Vite dev server: http://127.0.0.1:$(VITE_PORT)/"; \
-	SIGXORTERMWORK_WEBUI_URL="http://127.0.0.1:$(VITE_PORT)/" dotnet run --project $(CSPROJ) -c Debug
+	SIGXORWORKBENCH_WEBUI_URL="http://127.0.0.1:$(VITE_PORT)/" dotnet run --project $(CSPROJ) -c Debug
 
 run-prod: webui
 	@dotnet run --project $(CSPROJ) -c Debug
 
 test:
-	@dotnet test SigxorTermWork.Tests/SigxorTermWork.Tests.csproj -c $(CONFIG) --nologo
+	@dotnet test SigxorWorkbench.Tests/SigxorWorkbench.Tests.csproj -c $(CONFIG) --nologo
 
 publish: webui
+	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/stop-app.ps1 -Configuration $(CONFIG)
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1 $(ARGS)
 	@echo "[ok] published -> $(PUBLISH_DIR)"
 
@@ -135,7 +138,7 @@ release: verify
 	@echo "[ok] pushed v$(VER) - GitHub Actions is now building the release"
 
 clean:
-	@rm -rf SigxorTermWork/bin SigxorTermWork/obj SigxorTermWork.Core/bin SigxorTermWork.Core/obj \
-		SigxorTermWork.Tests/bin SigxorTermWork.Tests/obj bin obj "$(PUBLISH_DIR)" \
-		SigxorTermWork-*.zip webui/dist
+	@rm -rf SigxorWorkbench/bin SigxorWorkbench/obj SigxorWorkbench.Core/bin SigxorWorkbench.Core/obj \
+		SigxorWorkbench.Tests/bin SigxorWorkbench.Tests/obj bin obj "$(PUBLISH_DIR)" \
+		SigxorWorkbench-*.zip webui/dist
 	@echo "[ok] cleaned build output"

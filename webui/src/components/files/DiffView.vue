@@ -131,7 +131,7 @@ onMounted(() => {
   if (!container.value) return
   ensureMonacoTheme()
   diffEditor = monaco.editor.createDiffEditor(container.value, {
-    theme: layout.theme === 'light' ? 'sigxortermwork-light' : 'sigxortermwork-dark',
+    theme: layout.theme === 'light' ? 'sigxorworkbench-light' : 'sigxorworkbench-dark',
     automaticLayout: false,
     readOnly: true,
     originalEditable: false,
@@ -186,7 +186,7 @@ watch(
 watch(
   () => layout.theme,
   (theme) => {
-    monaco.editor.setTheme(theme === 'light' ? 'sigxortermwork-light' : 'sigxortermwork-dark')
+    monaco.editor.setTheme(theme === 'light' ? 'sigxorworkbench-light' : 'sigxorworkbench-dark')
   },
 )
 
