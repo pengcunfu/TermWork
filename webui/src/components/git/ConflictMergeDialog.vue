@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useGitStore } from '@/stores/git'
+import { showGitError } from './gitError'
 import type { GitConflictFile } from '@/bridge/contracts'
 import { detectLanguage } from '@/utils/fileIcons'
 import CodeEditor from '@/components/files/CodeEditor.vue'
@@ -18,6 +19,15 @@ const emit = defineEmits<{
 const git = useGitStore()
 const loading = ref(true)
 const error = ref('')
+
+async function copyError() {
+  try {
+    await navigator.clipboard.writeText(error.value)
+    ElMessage.success('已复制错误信息')
+  } catch {
+    ElMessage.error('复制失败')
+  }
+}
 const data = ref<GitConflictFile | null>(null)
 const result = ref('')
 const saving = ref(false)
@@ -186,7 +196,7 @@ async function saveResolved() {
       emit('resolved')
       emit('close')
     } else {
-      ElMessage.error(res.message || '保存失败')
+      showGitError(res.message, '保存失败')
     }
   } finally {
     saving.value = false
@@ -218,7 +228,10 @@ watch(
   >
     <div class="merge-body">
       <div v-if="loading" class="merge-state">正在读取冲突文件…</div>
-      <div v-else-if="error" class="merge-state error">{{ error }}</div>
+      <div v-else-if="error" class="merge-state error">
+        <span class="selectable">{{ error }}</span>
+        <button class="link-btn" @click="copyError">复制</button>
+      </div>
       <div v-else-if="data?.isBinary" class="merge-state">
         二进制文件冲突无法在合并编辑器中处理，请在终端解决，或使用文件行的「当 / 传」操作。
       </div>
@@ -312,6 +325,19 @@ watch(
 }
 .merge-state.error {
   color: var(--red-text);
+  user-select: text;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.merge-state.error .link-btn {
+  flex-shrink: 0;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 11.5px;
+  padding: 1px 8px;
+  cursor: pointer;
 }
 .merge-toolbar {
   display: flex;

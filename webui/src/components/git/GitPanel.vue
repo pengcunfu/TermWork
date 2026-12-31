@@ -16,6 +16,7 @@ import GitCommitBox from './GitCommitBox.vue'
 import GitFileList from './GitFileList.vue'
 import GitRemotesDialog from './GitRemotesDialog.vue'
 import GitIdentityDialog from './GitIdentityDialog.vue'
+import { showGitError } from './gitError'
 import {
   fileKey,
   formatOperation,
@@ -159,7 +160,7 @@ async function switchRepo(root: string) {
 const showOutput = ref(false)
 
 function reportError(result: GitOperationResult, fallback: string) {
-  ElMessage.error(result.message || fallback)
+  showGitError(result.message, fallback)
   if (result.message) showOutput.value = true
 }
 
@@ -517,7 +518,7 @@ async function openStash(stash: GitStash) {
   try {
     await git.loadStashDetail(props.workspaceId, stash.ref)
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
+    showGitError(error instanceof Error ? error.message : String(error))
   }
 }
 
@@ -756,7 +757,7 @@ async function resolveConflicts(filesToResolve: GitFileChange[], resolution: 'ou
     ElMessage.success(filesToResolve.length > 1 ? `已解决 ${filesToResolve.length} 个冲突` : '冲突已解决')
     clearSelection()
   } else {
-    ElMessage.error(lastMessage || `有 ${failed} 个冲突解决失败`)
+    showGitError(lastMessage || `有 ${failed} 个冲突解决失败`, '解决冲突失败')
   }
 }
 
@@ -839,7 +840,7 @@ async function revealFile(file: GitFileChange) {
       mode: 'reveal',
     })
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
+    showGitError(error instanceof Error ? error.message : String(error))
   }
 }
 
@@ -1034,7 +1035,7 @@ async function compareCommit(base: string, target: string, targetLabel: string) 
     const title = `${base.slice(0, 7)} ↔ ${targetLabel || target.slice(0, 7)}`
     await git.openCompareMultiDiff(props.workspaceId, base, target, result.files, title)
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
+    showGitError(error instanceof Error ? error.message : String(error))
   }
 }
 
@@ -1052,7 +1053,7 @@ async function compareWithMergeBase(sha: string) {
     const title = `合并基 ${result.base.slice(0, 7)} ↔ ${sha.slice(0, 7)}`
     await git.openCompareMultiDiff(props.workspaceId, result.base, sha, result.files, title)
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
+    showGitError(error instanceof Error ? error.message : String(error))
   }
 }
 
@@ -1745,11 +1746,15 @@ onBeforeUnmount(() => {
         </button>
         <button class="banner-btn" :disabled="operationBusy" @click="abortOperation">中止</button>
       </div>
-      <div v-if="state?.error" class="git-error">{{ state.error }}</div>
+      <div v-if="state?.error" class="git-error">
+        <span class="git-error-text selectable">{{ state.error }}</span>
+        <button class="link-btn" @click="copyText(state.error, '已复制错误信息')">复制</button>
+      </div>
       <div v-if="state?.lastOutput" class="output-bar">
         <button class="link-btn" @click="showOutput = !showOutput">
           {{ showOutput ? '收起 Git 输出' : '查看 Git 输出' }}
         </button>
+        <button class="link-btn" @click="copyText(state.lastOutput, '已复制 Git 输出')">复制输出</button>
         <pre v-if="showOutput" class="git-output">{{ state.lastOutput }}</pre>
       </div>
 
@@ -2468,6 +2473,9 @@ onBeforeUnmount(() => {
   cursor: default;
 }
 .git-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0 8px 6px;
   padding: 6px 8px;
   border-radius: 6px;
@@ -2477,12 +2485,24 @@ onBeforeUnmount(() => {
   word-break: break-all;
   flex-shrink: 0;
 }
+.git-error-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.git-error .link-btn {
+  flex-shrink: 0;
+  color: inherit;
+}
 .output-bar {
   margin: 0 8px 6px;
   font-size: 11.5px;
   flex-shrink: 0;
   max-height: 180px;
   overflow: auto;
+}
+.output-bar .link-btn + .link-btn {
+  margin-left: 8px;
 }
 .git-output {
   margin: 6px 0 0;
@@ -2498,6 +2518,7 @@ onBeforeUnmount(() => {
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-all;
+  user-select: text;
 }
 .link-btn {
   border: none;

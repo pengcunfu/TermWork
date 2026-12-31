@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useGitStore } from '@/stores/git'
 import { useFilesStore } from '@/stores/files'
 import type { GitOperationResult } from '@/bridge/contracts'
+import { showGitError } from './gitError'
 
 const props = defineProps<{ workspaceId: string }>()
 const emit = defineEmits<{
@@ -180,7 +181,7 @@ async function confirmUnsaved(): Promise<boolean> {
 }
 
 function reportFailure(result: GitOperationResult, fallback: string) {
-  ElMessage.error(result.message || fallback)
+  showGitError(result.message, fallback)
   emit('show-output')
   if (/author identity unknown|please tell me who you are|unable to auto-detect email|user\.email|user\.name/i.test(result.message)) {
     emit('identity-error')

@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useGitStore } from '@/stores/git'
+import { showGitError } from './gitError'
 
 const props = defineProps<{ workspaceId: string }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -20,7 +21,7 @@ async function load() {
     name.value = identity.name
     email.value = identity.email
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
+    showGitError(error instanceof Error ? error.message : String(error))
   } finally {
     loading.value = false
   }
@@ -39,7 +40,7 @@ async function save() {
       ElMessage.success(globalScope.value ? '已保存全局 Git 身份' : '已保存仓库本地 Git 身份')
       emit('close')
     } else {
-      ElMessage.error(result.message || '保存失败')
+      showGitError(result.message, '保存失败')
     }
   } finally {
     saving.value = false

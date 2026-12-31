@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useGitStore } from '@/stores/git'
+import { showGitError } from './gitError'
 
 const props = defineProps<{ workspaceId: string }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -44,7 +45,7 @@ async function addRemote() {
       newName.value = ''
       newUrl.value = ''
     } else {
-      ElMessage.error(result.message || '添加远端失败')
+      showGitError(result.message, '添加远端失败')
     }
   } finally {
     saving.value = false
@@ -63,7 +64,7 @@ async function removeRemote(name: string) {
   }
   const result = await git.removeRemote(props.workspaceId, name)
   if (result.ok) ElMessage.success(`已移除远端 ${name}`)
-  else ElMessage.error(result.message || '移除远端失败')
+  else showGitError(result.message, '移除远端失败')
 }
 
 onMounted(() => {

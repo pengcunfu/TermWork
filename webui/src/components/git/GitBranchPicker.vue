@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useGitStore } from '@/stores/git'
 import type { GitBranch, GitTag } from '@/bridge/contracts'
 import { formatRelativeTime } from '@/utils/format'
+import { showGitError } from './gitError'
 
 const props = defineProps<{ workspaceId: string }>()
 const git = useGitStore()
@@ -76,7 +77,7 @@ function warnConflict(result: { ok: boolean; message: string }, fallback: string
   if (/conflict|冲突/i.test(result.message)) {
     ElMessage.warning('操作因冲突暂停，请在“合并的更改”中解决冲突，或使用顶部的中止操作')
   } else {
-    ElMessage.error(result.message || fallback)
+    showGitError(result.message, fallback)
   }
   return true
 }
@@ -88,13 +89,13 @@ async function checkoutLocal(branch: GitBranch) {
   }
   closePicker()
   const result = await git.checkout(props.workspaceId, branch.name)
-  if (!result.ok) ElMessage.error(result.message || '切换分支失败')
+  if (!result.ok) showGitError(result.message, '切换分支失败')
 }
 
 async function checkoutRemote(branch: GitBranch) {
   closePicker()
   const result = await git.checkoutBranch(props.workspaceId, branch)
-  if (!result.ok) ElMessage.error(result.message || '切换分支失败')
+  if (!result.ok) showGitError(result.message, '切换分支失败')
 }
 
 async function checkoutTag(tag: GitTag) {
@@ -109,7 +110,7 @@ async function checkoutTag(tag: GitTag) {
     return
   }
   const result = await git.checkoutRef(props.workspaceId, tag.name)
-  if (!result.ok) ElMessage.error(result.message || '切换标签失败')
+  if (!result.ok) showGitError(result.message, '切换标签失败')
 }
 
 async function mergeBranch(branch: GitBranch) {
@@ -156,7 +157,7 @@ async function renameBranch(branch: GitBranch) {
     const newName = result.value.trim()
     if (newName === branch.name) return
     const outcome = await git.renameBranch(props.workspaceId, branch.name, newName)
-    if (!outcome.ok) ElMessage.error(outcome.message || '重命名分支失败')
+    if (!outcome.ok) showGitError(outcome.message, '重命名分支失败')
   } catch {
     // 取消
   }
@@ -186,7 +187,7 @@ async function removeBranch(branch: GitBranch) {
     }
     result = await git.deleteBranch(props.workspaceId, branch.name, true)
   }
-  if (!result.ok) ElMessage.error(result.message || '删除分支失败')
+  if (!result.ok) showGitError(result.message, '删除分支失败')
 }
 
 async function removeRemoteBranch(branch: GitBranch) {
@@ -201,7 +202,7 @@ async function removeRemoteBranch(branch: GitBranch) {
     return
   }
   const result = await git.deleteRemoteBranch(props.workspaceId, branch.name)
-  if (!result.ok) ElMessage.error(result.message || '删除远端分支失败')
+  if (!result.ok) showGitError(result.message, '删除远端分支失败')
 }
 
 async function removeTag(tag: GitTag) {
@@ -216,7 +217,7 @@ async function removeTag(tag: GitTag) {
     return
   }
   const result = await git.deleteTag(props.workspaceId, tag.name)
-  if (!result.ok) ElMessage.error(result.message || '删除标签失败')
+  if (!result.ok) showGitError(result.message, '删除标签失败')
 }
 
 async function removeRemoteTag(tag: GitTag) {
@@ -254,7 +255,7 @@ async function removeRemoteTag(tag: GitTag) {
     return
   }
   const result = await git.deleteRemoteTag(props.workspaceId, remote, tag.name)
-  if (!result.ok) ElMessage.error(result.message || '删除远端标签失败')
+  if (!result.ok) showGitError(result.message, '删除远端标签失败')
 }
 
 async function createBranch() {
@@ -266,7 +267,7 @@ async function createBranch() {
       inputValidator: (value) => (value && value.trim() ? true : '分支名不能为空'),
     })
     const outcome = await git.createBranch(props.workspaceId, result.value.trim())
-    if (!outcome.ok) ElMessage.error(outcome.message || '创建分支失败')
+    if (!outcome.ok) showGitError(outcome.message, '创建分支失败')
   } catch {
     // 取消
   }
@@ -299,7 +300,7 @@ async function createTag() {
   }
   const outcome = await git.createTag(props.workspaceId, name, undefined, message)
   if (outcome.ok) ElMessage.success(message ? '附注标签已创建' : '标签已创建')
-  else ElMessage.error(outcome.message || '创建标签失败')
+  else showGitError(outcome.message, '创建标签失败')
 }
 </script>
 
