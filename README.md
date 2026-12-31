@@ -1,14 +1,32 @@
-# SigxorWorkbench（显示名「燧岚工作台」）
+# SigxorWorkbench
 
-[![Release](https://img.shields.io/github/v/release/pengcunfu/sigxor-workbench?label=release&color=2f81f7)](https://github.com/pengcunfu/sigxor-workbench/releases/latest)
+[![GitHub Release](https://img.shields.io/github/v/release/pengcunfu/sigxor-workbench?label=release&color=2f81f7)](https://github.com/pengcunfu/sigxor-workbench/releases/latest)
 [![License](https://img.shields.io/github/license/pengcunfu/sigxor-workbench?color=2f81f7)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078d4)](https://github.com/pengcunfu/sigxor-workbench/releases/latest)
 [![.NET](https://img.shields.io/badge/.NET-10-512bd4)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![Vue](https://img.shields.io/badge/Vue-3-42b883)](https://vuejs.org/)
+[![Release workflow](https://github.com/pengcunfu/sigxor-workbench/actions/workflows/release.yml/badge.svg)](https://github.com/pengcunfu/sigxor-workbench/actions/workflows/release.yml)
 
-Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 ConPTY 终端、文件浏览与预览编辑、Git 日常操作收进同一个轻量桌面窗口。特别适合同时开多个项目的 Claude Code——应用只管理终端，不干预 CLI 本身。
+**燧岚工作台**（SigxorWorkbench）是 Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 ConPTY 终端、文件浏览与预览编辑、Git 日常操作收进同一个轻量桌面窗口。特别适合同时开多个项目的 Claude Code——应用只管理终端，不干预 CLI 本身。
 
-[下载最新版](https://github.com/pengcunfu/sigxor-workbench/releases/latest) · [问题反馈](https://github.com/pengcunfu/sigxor-workbench/issues) · [更新日志](CHANGELOG.md)
+[下载最新版](https://github.com/pengcunfu/sigxor-workbench/releases/latest) · [问题反馈](https://github.com/pengcunfu/sigxor-workbench/issues) · [更新日志](CHANGELOG.md) · [参与贡献](#参与贡献)
+
+> **English** — SigxorWorkbench is a lightweight Windows workbench that brings ConPTY terminals, file browsing and preview editing, and everyday Git operations for multiple projects into a single WebView2 window, with built-in Claude Code integration (session resume, status notifications, session and skill panels). Built with .NET 10, WPF and Vue 3. Downloads are on [GitHub Releases](https://github.com/pengcunfu/sigxor-workbench/releases/latest); documentation and UI are currently in Simplified Chinese.
+
+## 目录
+
+- [功能特性](#功能特性)
+- [快捷键](#快捷键)
+- [下载与安装](#下载与安装)
+- [从源码构建](#从源码构建)
+- [环境变量](#环境变量)
+- [项目结构](#项目结构)
+- [架构](#架构)
+- [参与贡献](#参与贡献)
+- [版本发布](#版本发布)
+- [安全](#安全)
+- [致谢](#致谢)
+- [许可证](#许可证)
 
 ## 功能特性
 
@@ -53,7 +71,8 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 - **Makefile 面板**：静态解析工作空间根目录的 Makefile，提取目标与 help 说明，支持搜索并一键执行
 - **npm 脚本面板**：静态解析工作空间根目录的 package.json，列出 scripts 及命令，支持搜索并双击执行；按 packageManager 字段与锁文件自动识别 npm / pnpm / yarn / bun
 - **界面主题**：VS Code 风格深色（Dark+）与浅色（Light+）双主题，终端、Monaco 编辑器、差异视图、文件树、Git 面板配色同步切换
-- **系统设置**：`Ctrl+,` 打开设置，包含外观、编辑器与关于分组；窗口位置、尺寸与最大化状态自动记忆
+- **系统设置**：`Ctrl+,` 打开设置，包含外观、编辑器、更新与关于分组；窗口位置、尺寸与最大化状态自动记忆
+- **自动更新**：默认在启动时静默检查新版本，可在「设置 → 更新」中手动检查或关闭自动检查；确认后下载单文件 exe（SHA256 校验）并自动替换重启，支持回滚到上一版本
 
 ## 快捷键
 
@@ -71,13 +90,25 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 
 ## 下载与安装
 
-最新正式版发布在 [GitHub Releases](https://github.com/pengcunfu/sigxor-workbench/releases/latest)：
+最新正式版发布在 [GitHub Releases](https://github.com/pengcunfu/sigxor-workbench/releases/latest)。
+
+### 安装包说明
 
 | 文件 | 说明 |
 |------|------|
-| `SigxorWorkbench-<ver>-win-x64-setup.exe` | NSIS 安装程序，按用户安装到 `%LOCALAPPDATA%\Programs\SigxorWorkbench`，无需管理员权限 |
-| `SigxorWorkbench-<ver>-win-x64.zip` | 便携版，解压即用 |
-| `*.sha256` | 对应文件的 SHA256 校验值 |
+| `SigxorWorkbench-<ver>-win-x64-setup.exe` | **推荐**。NSIS 安装程序，按用户安装到 `%LOCALAPPDATA%\Programs\SigxorWorkbench`，无需管理员权限 |
+| `SigxorWorkbench-<ver>-win-x64.exe` | 框架依赖的单文件可执行程序，放置即用；应用内自动更新也基于此文件 |
+| `SigxorWorkbench-<ver>-win-x64.zip` | 便携版压缩包，解压即用 |
+| `*.sha256` | 对应发布文件的 SHA256 校验值 |
+| `latest.json` | 应用内更新使用的版本清单 |
+
+下载后可用 PowerShell 校验文件完整性：
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\SigxorWorkbench-<ver>-win-x64-setup.exe
+```
+
+输出值应与同一 Release 中的 `.sha256` 文件一致。
 
 ### 系统要求
 
@@ -86,16 +117,25 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 - WebView2 Runtime（Windows 11 通常已内置）
 - Git（Git 面板需要，已在 PATH 中）
 
-用户数据保存在 `文档\FNSoftware\SigxorWorkbench\`（可用环境变量 `SIGXORWORKBENCH_DATA_DIR` 覆盖）。首次启动会从改名前的 `文档\FNSoftware\SigxorTermWork\`（以及更早的 `文档\FNSoftware\TermWork\`）只读导入工作空间、会话、窗口状态、图标、技能备份与终端历史；导入后不再读取旧数据，旧目录保持不动。
-
-安装程序在开始菜单 `SigxorWorkbench` 目录只创建「燧岚工作台.lnk」一个启动快捷方式，不创建卸载快捷方式（卸载走 Windows「设置 > 应用」），桌面快捷方式为可选组件且默认不勾选；安装与卸载会清理旧标识 `SigxorTermWork`、更早的 `TermWork` 与旧显示名「燧岚终端台」遗留的开始菜单目录与快捷方式、桌面快捷方式、旧安装目录、自启值、卸载项与右键菜单。
-
 ### 快速上手
 
 1. 下载并运行安装程序（或解压便携版运行 `SigxorWorkbench.exe`）
 2. 添加项目目录为工作空间
 3. 在终端中启动 Shell 或点击「Claude」按钮
 4. 在侧栏切换文件、Git、会话、技能、Makefile 与 npm 脚本面板
+
+### 升级与卸载
+
+- **应用内更新**：在「设置 → 更新」中检查并安装新版本；默认启动时静默检查更新，可在同一位置关闭。更新会下载并校验单文件 exe 后替换当前版本并重启（运行中的终端会被关闭），更新失败时可回滚到上一版本
+- **手动升级**：从 GitHub Releases 下载新版安装程序覆盖安装即可
+- **卸载**：通过 Windows「设置 > 应用」卸载（安装程序不创建卸载快捷方式）；卸载时会询问是否同时清理用户数据目录，旧标识的数据目录保持不动
+
+### 数据、快捷方式与隐私
+
+- **用户数据**：保存在 `文档\FNSoftware\SigxorWorkbench\`（可用环境变量 `SIGXORWORKBENCH_DATA_DIR` 覆盖）。首次启动会从改名前的 `文档\FNSoftware\SigxorTermWork\`（以及更早的 `文档\FNSoftware\TermWork\`）只读导入工作空间、会话、窗口状态、图标、技能备份与终端历史；导入后不再读取旧数据，旧目录保持不动
+- **快捷方式**：安装程序在开始菜单 `SigxorWorkbench` 目录只创建「燧岚工作台.lnk」一个启动快捷方式，不创建卸载快捷方式与英文搜索别名；桌面快捷方式为可选组件且默认不勾选。安装与卸载会清理旧标识 `SigxorTermWork`、更早的 `TermWork`、旧英文别名与旧显示名「燧岚终端台」遗留的开始菜单目录与快捷方式、桌面快捷方式、旧安装目录、自启值、卸载项与右键菜单
+- **Claude Code 集成**：使用默认数据目录时，应用会把 hooks 合并写入用户级 `~/.claude/settings.json`（保留既有设置与其他 hooks；遵循 `CLAUDE_CONFIG_DIR`），用于上报 Claude Code 会话 id 与运行状态；设置 `SIGXORWORKBENCH_DATA_DIR` 时改为启动时通过 `--settings` 注入，不改动全局设置。会话与技能面板会读取 `~/.claude/projects`、`~/.claude/skills` 与项目内 `.claude/skills`
+- **网络与隐私**：除检查更新与下载新版本（访问 GitHub Releases）外，程序不收集、不上传使用数据
 
 ## 从源码构建
 
@@ -105,68 +145,108 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - Node.js 20+（CI 使用 Node.js 24）
 - Git 与 GNU Make（Git for Windows 自带）
-- 可选：NSIS 3.x（仅打包安装程序时需要，默认探测 `D:\App\Package\NSIS3.11`，也可通过 `-NsisDir` 或环境变量 `NSIS_DIR` 指定）
+- 可选：NSIS 3.x（仅打包安装程序时需要，可通过 `NSIS_DIR` 环境变量、`-NsisDir` 参数指定，或安装到标准的 `Program Files\NSIS`）
 
-### 快速开始
-
-启动后把项目文件夹登记为工作空间，在左侧切换工作空间即可打开终端；每个工作空间的终端、文件、Git 与会话相互独立。
-
-## 常用命令
+### 构建与运行
 
 ```bash
-cd webui && npm run build        # 构建 Vue 单页（首次自动 npm install）
-make build        # Release 构建整个解决方案
-make run          # Debug 构建并启动
-make test         # xunit 单元测试（含 ConPTY 集成测试）
-make publish-zip      # 单文件发布 -> publish/win-x64/SigxorWorkbench.exe
-make publish      # 便携 zip + NSIS 安装程序 -> publish/release/
-make verify       # 校验 VERSION / csproj / CHANGELOG 一致
-make release      # 校验后打 v<VER> 标签并推送，触发 GitHub Actions 发布
-.\scripts\bump-version.ps1 # 仅递增版本号并同步 VERSION / csproj
+git clone https://github.com/pengcunfu/sigxor-workbench.git
+cd sigxor-workbench
+
+make build   # 构建 webui 并构建整个解决方案（Release）
+make test    # 运行 xunit 单元测试
+make run     # 开发模式：Vite dev server（热更新）+ Debug 宿主
 ```
 
-前端开发时可在 `webui/` 运行 `npm run dev`，再以环境变量 `SIGXORWORKBENCH_WEBUI_URL=http://localhost:5173` 启动宿主直接加载 dev server；`SIGXORWORKBENCH_WEBUI_DEVTOOLS=1` 打开 DevTools。
+- `make build` / `make run` 会先关闭同一配置（Release / Debug）下正在运行的实例，避免输出文件被占用；WebUI 首次构建缺少 `webui/dist` 时会自动执行 `npm install`
+- `webui/dist` 会作为嵌入资源编进 `SigxorWorkbench.exe`，发布时无需单独携带前端文件
+
+手工进行前端开发时，先启动 Vite dev server：
+
+```bash
+cd webui
+npm install
+npm run dev
+```
+
+再设置 `SIGXORWORKBENCH_WEBUI_URL` 后启动宿主（PowerShell）：
+
+```powershell
+$env:SIGXORWORKBENCH_WEBUI_URL = "http://localhost:5173"
+dotnet run --project SigxorWorkbench/SigxorWorkbench.csproj -c Debug
+```
+
+设置 `SIGXORWORKBENCH_WEBUI_DEVTOOLS=1` 可打开 WebView2 DevTools。
+
+### 常用命令
+
+| 命令 | 说明 |
+|------|------|
+| `make` / `make help` | 显示可用命令与当前版本 |
+| `make build` | 构建 webui 后构建整个解决方案（Release） |
+| `make run` | 启动 Vite dev server 并以 Debug 运行宿主（前端热更新） |
+| `make test` | 运行 xunit 单元测试（含 ConPTY 集成测试） |
+| `make publish-zip` | 单文件发布（框架依赖）→ `publish/win-x64/SigxorWorkbench.exe` |
+| `make publish` | 便携 zip + NSIS 安装程序 → `publish/release/` |
+| `make verify` | 校验 `VERSION` / csproj / `CHANGELOG.md` 一致 |
+| `make release` | verify 后打 `v<VER>` 标签并推送，触发 GitHub Actions 发布 |
+| `make clean` | 清理构建产物 |
+| `.\scripts\bump-version.ps1 [-Part minor\|major]` | 递增版本号并同步 `VERSION` 与 `SigxorWorkbench.csproj`（不改 `CHANGELOG.md`） |
+
+## 环境变量
+
+| 变量 | 说明 |
+|------|------|
+| `SIGXORWORKBENCH_DATA_DIR` | 覆盖用户数据目录（测试 / 便携 / 多实例隔离） |
+| `SIGXORWORKBENCH_WEBUI_URL` | 开发模式：从指定地址（如 Vite dev server）加载界面 |
+| `SIGXORWORKBENCH_WEBUI_DEVTOOLS` | 设为 `1` 时打开 WebView2 DevTools |
+| `SIGXORWORKBENCH_WEBVIEW2_USER_DATA_FOLDER` | 覆盖 WebView2 用户数据目录 |
+| `SIGXORWORKBENCH_UPDATE_MANIFEST` | 覆盖更新清单地址（本地联调更新流程） |
+| `CLAUDE_CONFIG_DIR` | Claude Code 配置目录（默认 `~/.claude`），遵循 Claude Code 自身约定 |
+| `NSIS_DIR` | 指定 NSIS 安装目录（打包安装程序时使用） |
 
 ## 项目结构
 
-```
+```text
 SigxorWorkbench/        WPF 宿主（无边框窗口、WebView2、JSON-RPC bridge、本地媒体文件服务）
-SigxorWorkbench.Core/   服务层（ConPTY 终端、工作空间、文件服务与监听、Git CLI 封装、会话存储）
+SigxorWorkbench.Core/   服务层（ConPTY 终端、工作空间、文件服务与监听、Git CLI 封装、会话存储、更新）
 SigxorWorkbench.Tests/  xunit 单元测试（Git 解析器、路径安全、编码检测、ConPTY 集成）
-webui/           Vue 3 + Vite + TS 单页（构建产物嵌入 exe）
-scripts/         构建、发布与版本校验脚本
-docs/            设计与开发参考文档
+webui/                  Vue 3 + Vite + TS 单页（构建产物嵌入 exe）
+scripts/                构建、发布、安装程序与版本校验脚本
+docs/                   设计与开发参考文档
 ```
 
 ## 架构
 
-`.NET 10 + WPF 薄宿主 + WebView2`：WPF 只负责窗口与托盘级事务，界面是嵌入 exe 的 Vue 3 + TypeScript + Pinia + Element Plus 单页应用（xterm.js 终端、Monaco 编辑器），进程内通过 WebMessage JSON-RPC 调用 `SigxorWorkbench.Core` 服务层，无本地 HTTP 服务。
+`.NET 10 + WPF 薄宿主 + WebView2`：WPF 只负责窗口与系统集成，界面是嵌入 exe 的 Vue 3 + TypeScript + Pinia + Element Plus 单页应用（xterm.js 终端、Monaco 编辑器），进程内通过 WebMessage JSON-RPC 调用 `SigxorWorkbench.Core` 服务层，无本地 HTTP 服务。
+
+前后端契约同时维护在 `webui/src/bridge/contracts.ts` 与 `SigxorWorkbench/WebShell/WebShellBridge.cs` 的 `DispatchAsync` switch 中；前端所有后端调用统一走 `@/bridge/rpc`。
 
 ## 参与贡献
 
 欢迎通过 [Issues](https://github.com/pengcunfu/sigxor-workbench/issues) 反馈问题或提出建议，也欢迎提交 Pull Request：
 
 1. Fork 本仓库并从 `main` 创建分支
-2. 修改代码后运行 `make test`，涉及用户可见变更时同步更新 `CHANGELOG.md`
-3. 提交 Pull Request 并说明改动内容与验证方式
+2. 修改代码后在 `webui/` 运行 `npm run typecheck`、在仓库根目录运行 `make test` 与 `make verify`
+3. 涉及用户可见变更时同步更新 `CHANGELOG.md`；前后端契约改动需同步修改 `contracts.ts` 与 `WebShellBridge.cs`
+4. 提交 Pull Request 并说明改动内容与验证方式
 
-更多开发约定见 [AGENTS.md](AGENTS.md)。
+提交信息使用中文，不附加 AI 署名。更多开发约定见 [AGENTS.md](AGENTS.md)。
 
 ## 版本发布
 
-- 版本号以根目录 `VERSION`、`SigxorWorkbench/SigxorWorkbench.csproj` 与 `CHANGELOG.md` 为准
-- 推送 `v*.*.*` 标签后，由 [Release 工作流](.github/workflows/release.yml) 自动校验版本、构建前端、运行测试、打包并发布 GitHub Release
+- 版本号以根目录 `VERSION`、`SigxorWorkbench/SigxorWorkbench.csproj` 的 `<Version>` 与 `CHANGELOG.md` 为准
+- 推送 `v*.*.*` 标签后，由 [Release 工作流](.github/workflows/release.yml) 自动校验版本、构建前端、运行测试、打包并发布 GitHub Release（含安装程序、便携 zip、单文件 exe、SHA256 与 `latest.json`）
+- 发布步骤：`.\scripts\bump-version.ps1` → 补写 `CHANGELOG.md` 顶部条目 → 提交 → `make release`
 - 完整变更记录见 [CHANGELOG.md](CHANGELOG.md)
-
-## 致谢
-
-界面与终端能力基于以下开源项目构建：Vue 3、Element Plus、Pinia、xterm.js、Monaco Editor、Microsoft WebView2，以及 .NET 平台。
 
 ## 安全
 
 发现安全漏洞请勿在公开 Issue 中披露，请通过 [GitHub Security Advisories](https://github.com/pengcunfu/sigxor-workbench/security/advisories/new) 私下报告，或邮件联系 <contact@fireneb.com>。
 
-工作空间、会话与配置数据保存在本机数据目录，程序不收集、不上传使用数据。
+## 致谢
+
+界面与终端能力基于以下开源项目构建：Vue 3、Pinia、Element Plus、xterm.js、Monaco Editor、highlight.js、KaTeX，以及 .NET 与 Microsoft WebView2。
 
 ## 许可证
 
