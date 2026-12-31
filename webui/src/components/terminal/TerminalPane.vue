@@ -17,6 +17,7 @@ import { useLayoutStore } from '@/stores/layout'
 import { xtermTheme } from '@/utils/theme'
 import { isClaudeCommand, prepareClaudeCommand } from '@/utils/claude'
 import { createTerminalLinkProvider } from '@/utils/terminalLinks'
+import { setupImeComposition } from '@/utils/terminalIme'
 import ContextMenu from '@/components/common/ContextMenu.vue'
 
 const props = defineProps<{ workspaceId: string; leaf: PaneLeaf; focused: boolean }>()
@@ -100,7 +101,7 @@ function initTerminal() {
   term.loadAddon(fitAddon)
   term.registerLinkProvider(createTerminalLinkProvider(term, openTarget))
   term.open(host.value)
-  setupCompositionFix(term)
+  setupImeComposition(term)
   loadWebglAddon()
 
   term.onData((data) => {
@@ -144,37 +145,6 @@ function initTerminal() {
 
   resizeObserver = new ResizeObserver(() => scheduleFit())
   resizeObserver.observe(host.value)
-}
-
-// xterm 的 IME 组合串（composition-view）固定显示在光标处且单行不换行，
-// 光标靠近右缘或底缘时会溢出面板：这里在组合期间把整个组合串平移回
-// 面板可视范围内，保持单行完整显示（不换行，避免折行后被裁剪）
-function setupCompositionFix(t: Terminal) {
-  const textarea = t.textarea
-  if (!textarea) return
-  const getView = () => host.value?.querySelector<HTMLElement>('.composition-view') ?? null
-  const reposition = () => {
-    const view = getView()
-    const hostEl = host.value
-    if (!view || !hostEl) return
-    view.style.transform = ''
-    const hostRect = hostEl.getBoundingClientRect()
-    const viewRect = view.getBoundingClientRect()
-    const dx = Math.max(hostRect.left - viewRect.left, Math.min(0, hostRect.right - 6 - viewRect.right))
-    const dy = Math.min(0, hostRect.bottom - 2 - viewRect.bottom)
-    if (dx < 0 || dy < 0) {
-      view.style.transform = `translate(${dx}px, ${dy}px)`
-    }
-  }
-  const scheduleReposition = () => requestAnimationFrame(reposition)
-  const resetTransform = () => {
-    const view = getView()
-    if (view) view.style.transform = ''
-  }
-  textarea.addEventListener('compositionstart', scheduleReposition)
-  textarea.addEventListener('compositionupdate', scheduleReposition)
-  textarea.addEventListener('compositionend', resetTransform)
-  textarea.addEventListener('blur', resetTransform)
 }
 
 function loadWebglAddon() {
