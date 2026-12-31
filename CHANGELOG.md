@@ -2,52 +2,29 @@
 
 本文件记录 SigxorWorkbench（燧岚工作台）的用户可见变更。格式参考 Keep a Changelog；版本号与根目录 `VERSION`、`SigxorWorkbench/SigxorWorkbench.csproj` 保持一致（`make verify` 校验）。每次程序更新都必须在此记录本次实际变更。
 
-## [Unreleased]
+## [1.2.18] - 2026-12-31
+
+### 新增
+
+- 空闲终端自动回收：超过设定时间（默认 10 分钟）未被查看且没有任务运行的终端会自动关闭并释放内存，正在运行、等待确认或仍在启动中的终端不会被回收；可在「设置 → 终端」中开启或关闭自动回收并调整空闲时间（1–1440 分钟）
+- 侧栏新增「历史终端」面板：展示被回收终端的标题、所属工作空间、窗格数量与回收时间，支持一键恢复（保留原分屏结构与命令历史，Claude 终端自动接回原会话）、删除单条记录与清空全部记录
+- 标题栏新增「资源占用」按钮，打开「资源占用与优化」模态框：实时展示本软件（主程序、WebView2 界面进程、各终端进程树）的 CPU、内存、进程数以及整机内存概况，可按终端会话查看占用并跳转或关闭
+- 模态框提供「回收空闲终端」（移入侧栏历史终端，可恢复）与「释放内存」（回收主程序与 WebView2 工作集）优化操作，支持自动刷新与手动刷新
 
 ### 修复
 
 - 修复 Windows 微软输入法在终端（如 Claude Code 输入框）组合输入时的问题：终端持续输出刷新时候选窗不再随光标乱跳，输入较长内容时组合串在终端右缘及时换行而不再整体向左偏移
 - Git 错误消息现在可选中、可复制：错误提示带「复制」按钮并保持显示直到手动关闭，Git 面板的错误横幅与 Git 输出区也支持选择文本和一键复制
 
-### Changed
-
-- 产品标识按 `BRAND-01`、`BRAND-07` 由 `TermWork` 改为 `SigxorTermWork`（工程、解决方案、命名空间、程序集、exe、安装目录、注册表卸载项与自启值、单实例名同步）；数据目录改为 `文档\FNSoftware\SigxorTermWork\`，首次启动只读导入旧目录 `文档\FNSoftware\TermWork\` 的工作空间、会话、窗口状态、图标、技能备份与终端历史（不修改、不删除旧目录）；安装与卸载按 `BRAND-08` 清理旧标识 `TermWork` 与旧显示名「燧岚终端台」遗留的开始菜单目录、快捷方式、安装目录、自启值、卸载项与右键菜单
-- 开始菜单目录统一为无空格的 `SigxorTermWork`，目录内同时创建「燧岚工作台」与「Sigxor Term Work」两个快捷方式，开始菜单搜索任一名称都能找到；安装程序不再在开始菜单创建卸载快捷方式，卸载改走 Windows「设置 > 应用」；桌面快捷方式为可选组件且默认不勾选
-- 调试与覆盖环境变量前缀由 `TERMWORK_` 改为 `SIGXORTERMWORK_`（`SIGXORTERMWORK_DATA_DIR`、`SIGXORTERMWORK_WEBUI_URL`、`SIGXORTERMWORK_WEBUI_DEVTOOLS`、`SIGXORTERMWORK_WEBVIEW2_USER_DATA_FOLDER`、`SIGXORTERMWORK_SESSION_ID`、`SIGXORTERMWORK_UPDATE_MANIFEST` 与终端标记 `SIGXORTERMWORK`）
-- 产品标识按 `BRAND-01`、`BRAND-07` 由 `SigxorTermWork` 改为 `SigxorWorkbench`（解决方案 `SigxorWorkbench.slnx`、工程目录 `SigxorWorkbench/` / `SigxorWorkbench.Core/` / `SigxorWorkbench.Tests/`、命名空间、程序集、exe、安装目录 `%LOCALAPPDATA%\Programs\SigxorWorkbench`、注册表卸载项与自启值、单实例名、虚拟主机名、更新器临时目录与产物、UserAgent、发布产物与 `latest.json` 同步）；中文显示名保持「燧岚工作台」
-- 数据目录改为 `文档\FNSoftware\SigxorWorkbench\`；首次启动从改名前的 `文档\FNSoftware\SigxorTermWork\` 与更早的 `文档\FNSoftware\TermWork\` 只读导入缺失的工作空间、会话、窗口状态、图标、技能备份与终端历史（幂等、不覆盖、不改动不删除旧目录，按新到旧补齐缺失文件；`BRAND-08`）
-- 开始菜单只创建「燧岚工作台.lnk」一个启动快捷方式，去掉英文搜索别名 `Sigxor Term Work.lnk`（`BRAND-05`）；安装与卸载清理旧标识 `SigxorTermWork` / `TermWork`、旧英文别名 `Sigxor Term Work` / `TermDeck` 与旧显示名「燧岚终端台」遗留的开始菜单目录与快捷方式、桌面快捷方式、旧安装目录、旧 Run 值、旧卸载键与右键菜单（`BRAND-08`）
-- 调试与覆盖环境变量前缀由 `SIGXORTERMWORK_` 改为 `SIGXORWORKBENCH_`：`SIGXORWORKBENCH_DATA_DIR`、`SIGXORWORKBENCH_WEBUI_URL`、`SIGXORWORKBENCH_WEBUI_DEVTOOLS`、`SIGXORWORKBENCH_WEBVIEW2_USER_DATA_FOLDER`、`SIGXORWORKBENCH_SESSION_ID`、`SIGXORWORKBENCH_UPDATE_MANIFEST` 与终端标记 `SIGXORWORKBENCH`
-
-## [1.2.17] - 2026-12-29
-
 ### 变更
 
-- 优化 Git 分支领先/落后计数显示：分支选择器与 Git 面板同步按钮中的 ↑ / ↓ 计数在箭头与数字之间增加空格，字号提升至 12px 并启用等宽数字，同步按钮计数加粗，数字变化时更清晰且不易跳动
-
-## [1.2.16] - 2026-12-29
-
-### 变更
-
+- 产品标识更名为 `SigxorWorkbench`（解决方案 `SigxorWorkbench.slnx`、工程目录 `SigxorWorkbench/` / `SigxorWorkbench.Core/` / `SigxorWorkbench.Tests/`、命名空间、程序集、exe、安装目录 `%LOCALAPPDATA%\Programs\SigxorWorkbench`、注册表卸载项与自启值、单实例名、虚拟主机名、更新器临时目录与产物、UserAgent、发布产物与 `latest.json` 同步）；中文显示名保持「燧岚工作台」
+- 数据目录改为 `文档\FNSoftware\SigxorWorkbench\`；首次启动从改名前的 `文档\FNSoftware\SigxorTermWork\` 与更早的 `文档\FNSoftware\TermWork\` 只读导入缺失的工作空间、会话、窗口状态、图标、技能备份与终端历史（幂等、不覆盖、不改动不删除旧目录，按新到旧补齐缺失文件）
+- 开始菜单只创建「燧岚工作台.lnk」一个启动快捷方式，不再创建卸载快捷方式与英文搜索别名；桌面快捷方式为可选组件且默认不勾选；安装与卸载清理旧标识 `SigxorTermWork` / `TermWork`、旧英文别名 `Sigxor Term Work` / `TermDeck` 与旧显示名「燧岚终端台」遗留的开始菜单目录与快捷方式、桌面快捷方式、旧安装目录、旧 Run 值、旧卸载键与右键菜单
+- 调试与覆盖环境变量前缀统一为 `SIGXORWORKBENCH_`：`SIGXORWORKBENCH_DATA_DIR`、`SIGXORWORKBENCH_WEBUI_URL`、`SIGXORWORKBENCH_WEBUI_DEVTOOLS`、`SIGXORWORKBENCH_WEBVIEW2_USER_DATA_FOLDER`、`SIGXORWORKBENCH_SESSION_ID`、`SIGXORWORKBENCH_UPDATE_MANIFEST` 与终端标记 `SIGXORWORKBENCH`（旧 `TERMWORK_` 前缀不再生效）
 - 移除 Codex 集成与 Codex 会话面板：工具栏不再提供 Codex 启动按钮，侧栏不再提供 Codex 会话页签，终端不再上报与恢复 Codex 会话，应用仅保留 Claude Code 支持
-
-## [1.2.15] - 2026-12-29
-
-### 新增
-
-- 标题栏新增「资源占用」按钮，打开「资源占用与优化」模态框：实时展示本软件（主程序、WebView2 界面进程、各终端进程树）的 CPU、内存、进程数以及整机内存概况，可按终端会话查看占用并跳转或关闭
-- 模态框提供「回收空闲终端」（移入侧栏历史终端，可恢复）与「释放内存」（回收主程序与 WebView2 工作集）优化操作，支持自动刷新与手动刷新
-
-### 变更
-
 - 侧栏折叠/展开按钮从底部状态栏移至标题栏右侧操作区
-
-## [1.2.13] - 2026-12-29
-
-### 新增
-
-- 空闲终端自动回收：超过设定时间（默认 10 分钟）未被查看且没有任务运行的终端会自动关闭并释放内存，正在运行、等待确认或仍在启动中的终端不会被回收；可在「设置 → 终端」中开启或关闭自动回收并调整空闲时间（1–1440 分钟）
-- 侧栏新增「历史终端」面板：展示被回收终端的标题、所属工作空间、窗格数量与回收时间，支持一键恢复（保留原分屏结构与命令历史，Claude / Codex 终端自动接回原会话）、删除单条记录与清空全部记录
+- 优化 Git 分支领先/落后计数显示：分支选择器与 Git 面板同步按钮中的 ↑ / ↓ 计数在箭头与数字之间增加空格，字号提升至 12px 并启用等宽数字，同步按钮计数加粗，数字变化时更清晰且不易跳动
 
 ## [1.2.12] - 2026-12-28
 
