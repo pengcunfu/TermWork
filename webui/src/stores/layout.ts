@@ -2,7 +2,6 @@ import { defineStore } from 'pinia'
 import { applyDocumentTheme, loadStoredTheme, storeTheme, type ThemeMode } from '@/utils/theme'
 
 const WORD_WRAP_KEY = 'sigxorworkbench.wordWrap'
-const RAIL_MODE_KEY = 'sigxorworkbench.workspaceRailMode'
 const GIT_QUICK_DIFF_KEY = 'sigxorworkbench.git.quickDiff'
 const GIT_BLAME_KEY = 'sigxorworkbench.git.blame'
 const RAIL_WIDTH_KEY = 'sigxorworkbench.workspaceRailWidth'
@@ -17,8 +16,6 @@ export const RECLAIM_MINUTES_MAX = 1440
 const RAIL_WIDTH_DEFAULT = 170
 const RAIL_WIDTH_MIN = 120
 const RAIL_WIDTH_MAX = 480
-
-export type WorkspaceRailMode = 'icons' | 'list'
 
 /** 解析隐藏目录设置：支持逗号、分号、空格、换行分隔，忽略空项并按不区分大小写去重。 */
 export function parseHiddenDirs(text: string): string[] {
@@ -70,22 +67,6 @@ function loadStoredRailWidth(): number {
 function storeRailWidth(width: number) {
   try {
     localStorage.setItem(RAIL_WIDTH_KEY, String(width))
-  } catch {
-    // 无痕/受限环境下忽略
-  }
-}
-
-function loadStoredRailMode(): WorkspaceRailMode {
-  try {
-    return localStorage.getItem(RAIL_MODE_KEY) === 'list' ? 'list' : 'icons'
-  } catch {
-    return 'icons'
-  }
-}
-
-function storeRailMode(mode: WorkspaceRailMode) {
-  try {
-    localStorage.setItem(RAIL_MODE_KEY, mode)
   } catch {
     // 无痕/受限环境下忽略
   }
@@ -160,7 +141,6 @@ export const useLayoutStore = defineStore('layout', {
     editorVisible: true,
     theme: loadStoredTheme() as ThemeMode,
     wordWrap: loadStoredWordWrap(),
-    workspaceRailMode: loadStoredRailMode(),
     gitQuickDiff: loadStoredFlag(GIT_QUICK_DIFF_KEY, true),
     gitBlame: loadStoredFlag(GIT_BLAME_KEY, true),
     /** 文件树中按名称隐藏的目录，默认为空（不隐藏任何目录）。 */
@@ -202,13 +182,6 @@ export const useLayoutStore = defineStore('layout', {
     },
     toggleWordWrap() {
       this.setWordWrap(!this.wordWrap)
-    },
-    setWorkspaceRailMode(mode: WorkspaceRailMode) {
-      this.workspaceRailMode = mode
-      storeRailMode(mode)
-    },
-    toggleWorkspaceRailMode() {
-      this.setWorkspaceRailMode(this.workspaceRailMode === 'list' ? 'icons' : 'list')
     },
     setGitQuickDiff(value: boolean) {
       this.gitQuickDiff = value

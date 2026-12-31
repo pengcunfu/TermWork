@@ -130,28 +130,6 @@ function close() {
               </button>
             </div>
           </div>
-          <div class="setting-row">
-            <div class="setting-text">
-              <div class="setting-label">工作空间栏布局</div>
-              <div class="setting-desc">图标竖排或列表显示项目</div>
-            </div>
-            <div class="segmented">
-              <button
-                type="button"
-                :class="{ active: layout.workspaceRailMode === 'icons' }"
-                @click="layout.setWorkspaceRailMode('icons')"
-              >
-                图标
-              </button>
-              <button
-                type="button"
-                :class="{ active: layout.workspaceRailMode === 'list' }"
-                @click="layout.setWorkspaceRailMode('list')"
-              >
-                列表
-              </button>
-            </div>
-          </div>
         </template>
 
         <template v-else-if="activeCategory === 'files'">

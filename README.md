@@ -107,7 +107,11 @@ Windows 上的多终端 / 多工作空间管理工作台：把多个项目的 Co
 - Git 与 GNU Make（Git for Windows 自带）
 - 可选：NSIS 3.x（仅打包安装程序时需要，默认探测 `D:\App\Package\NSIS3.11`，也可通过 `-NsisDir` 或环境变量 `NSIS_DIR` 指定）
 
-### 常用命令
+### 快速开始
+
+启动后把项目文件夹登记为工作空间，在左侧切换工作空间即可打开终端；每个工作空间的终端、文件、Git 与会话相互独立。
+
+## 常用命令
 
 ```bash
 cd webui && npm run build        # 构建 Vue 单页（首次自动 npm install）
@@ -158,6 +162,12 @@ docs/            设计与开发参考文档
 
 界面与终端能力基于以下开源项目构建：Vue 3、Element Plus、Pinia、xterm.js、Monaco Editor、Microsoft WebView2，以及 .NET 平台。
 
+## 安全
+
+发现安全漏洞请勿在公开 Issue 中披露，请通过 [GitHub Security Advisories](https://github.com/pengcunfu/sigxor-workbench/security/advisories/new) 私下报告，或邮件联系 <contact@fireneb.com>。
+
+工作空间、会话与配置数据保存在本机数据目录，程序不收集、不上传使用数据。
+
 ## 许可证
 
-本项目采用 [Apache License 2.0](LICENSE) 许可，随包附带 [NOTICE](NOTICE)。第三方依赖的许可证见各依赖项目。
+本项目采用 [Apache License 2.0](LICENSE) 许可，随包附带 [NOTICE](NOTICE)。版权归属 pengcunfu，第三方依赖的许可证见各依赖项目。

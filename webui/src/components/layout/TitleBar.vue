@@ -18,7 +18,6 @@ const layout = useLayoutStore()
 const update = useUpdateStore()
 const active = computed(() => workspaces.active)
 const runningCount = computed(() => terminals.runningCount)
-const listMode = computed(() => layout.workspaceRailMode === 'list')
 
 async function addCategory() {
   let name = ''
@@ -96,24 +95,6 @@ function close() {
     </div>
     <div class="spacer"></div>
     <div class="title-actions">
-      <button
-        class="action-btn"
-        :title="listMode ? '切换为图标布局' : '切换为列表布局'"
-        @click="layout.toggleWorkspaceRailMode()"
-      >
-        <svg v-if="listMode" width="15" height="15" viewBox="0 0 16 16">
-          <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
-          <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" />
-          <rect x="2" y="9" width="5" height="5" rx="1" fill="currentColor" />
-          <rect x="9" y="9" width="5" height="5" rx="1" fill="currentColor" />
-        </svg>
-        <svg v-else width="15" height="15" viewBox="0 0 16 16">
-          <rect x="2" y="3" width="3" height="3" rx="1" fill="currentColor" />
-          <rect x="7" y="3.5" width="7" height="2" rx="1" fill="currentColor" />
-          <rect x="2" y="9" width="3" height="3" rx="1" fill="currentColor" />
-          <rect x="7" y="9.5" width="7" height="2" rx="1" fill="currentColor" />
-        </svg>
-      </button>
       <button
         class="action-btn sidebar-toggle-btn"
         :class="{ active: !layout.sidebarCollapsed }"

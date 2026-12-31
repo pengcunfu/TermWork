@@ -17,18 +17,7 @@ const files = useFilesStore()
 const git = useGitStore()
 const layout = useLayoutStore()
 
-const railListRef = ref<HTMLElement | null>(null)
-const rowsPerColumn = ref(1)
-let listResizeObserver: ResizeObserver | null = null
-
-const ITEM_SIZE = 40
-const ITEM_GAP = 8
-const RAIL_PADDING_X = 6
-// 列表布局：宽度可拖拽调整（存于 layout store），行内是 16px 小图标 + 项目名
-const ITEM_SIZE_LIST = 26
-const ITEM_GAP_LIST = 2
-
-const listMode = computed(() => layout.workspaceRailMode === 'list')
+// 工作空间栏固定为列表布局：宽度可拖拽调整（存于 layout store），行内是 16px 小图标 + 项目名
 
 const COLLAPSED_KEY = 'sigxorworkbench.collapsedWorkspaces'
 function loadCollapsed(): string[] {
@@ -86,7 +75,6 @@ const displayRows = computed<TreeRow[]>(() => {
   // 依赖折叠状态变化以触发重新计算
   void collapsedIds.value
   const map = childrenMap.value
-  const withTree = listMode.value
   const rows: TreeRow[] = []
   const visited = new Set<string>()
   // 把某节点整棵子树标记为已处理但不生成显示行（用于折叠或环路保护），
@@ -104,10 +92,8 @@ const displayRows = computed<TreeRow[]>(() => {
       if (visited.has(ws.id)) continue
       visited.add(ws.id)
       const hasChildren = (map.get(ws.id)?.length ?? 0) > 0
-      // 列表布局下所有父节点可折叠；图标布局下只有分类可折叠（分类没有工作目录，点击只展开/收起）
-      const collapsible = hasChildren && (withTree || !!ws.isCategory)
-      const collapsed = collapsible && isCollapsed(ws.id)
-      rows.push({ ws, depth: withTree ? depth : 0, hasChildren, collapsed })
+      const collapsed = hasChildren && isCollapsed(ws.id)
+      rows.push({ ws, depth, hasChildren, collapsed })
       if (collapsed) markVisited(ws.id)
       else visit(ws.id, depth + 1)
     }
@@ -120,33 +106,9 @@ const displayRows = computed<TreeRow[]>(() => {
   return rows
 })
 
-const columnCount = computed(() =>
-  listMode.value
-    ? 1
-    : Math.max(1, Math.ceil(workspaces.workspaces.length / Math.max(1, rowsPerColumn.value))),
-)
-const railWidth = computed(() => {
-  if (listMode.value) return layout.workspaceRailWidth
-  const columns = columnCount.value
-  return Math.max(
-    ITEM_SIZE + RAIL_PADDING_X * 2 + 1,
-    columns * ITEM_SIZE + (columns - 1) * ITEM_GAP + RAIL_PADDING_X * 2 + 1,
-  )
-})
+const railWidth = computed(() => layout.workspaceRailWidth)
 
-function measureRows() {
-  const el = railListRef.value
-  if (!el) return
-  if (listMode.value) {
-    rowsPerColumn.value = 1
-    return
-  }
-  const height = el.clientHeight
-  const rows = Math.max(1, Math.floor((height + ITEM_GAP) / (ITEM_SIZE + ITEM_GAP)))
-  rowsPerColumn.value = rows
-}
-
-const menu = reactive({ visible: false, x: 0, y: 0, workspaceId: '' })
+const menu = reactive({ visible: false, x: 0, y: 0, workspaceId: '', blank: false })
 const menuWs = computed(() => workspaces.workspaces.find((w) => w.id === menu.workspaceId))
 const iconEditor = reactive({
   visible: false,
@@ -526,22 +488,102 @@ async function moveToRoot() {
   }
 }
 
-const menuEl = ref<HTMLElement | null>(null)
+async function addRootWorkspace() {
+  closeMenu()
+  try {
+    const ws = await workspaces.addFromFolder()
+    if (!ws) return
+    terminals.ensure(ws.id)
+    workspaces.setActive(ws.id)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : String(error))
+  }
+}
 
-async function openMenu(event: MouseEvent, ws: Workspace) {
+async function addRootCategory() {
+  closeMenu()
+  await addCategory()
+}
+
+async function addRootTempWorkspace() {
+  closeMenu()
+  try {
+    const ws = await workspaces.addTemp()
+    if (!ws) return
+    terminals.ensure(ws.id)
+    workspaces.setActive(ws.id)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : String(error))
+  }
+}
+
+const parentIds = computed(() =>
+  workspaces.workspaces
+    .filter((w) => workspaces.workspaces.some((c) => c.parentId === w.id))
+    .map((w) => w.id),
+)
+
+function expandAll() {
+  closeMenu()
+  collapsedIds.value = []
+  try {
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify(collapsedIds.value))
+  } catch {
+    // 无痕/受限环境下忽略
+  }
+}
+
+function collapseAll() {
+  closeMenu()
+  collapsedIds.value = parentIds.value.slice()
+  try {
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify(collapsedIds.value))
+  } catch {
+    // 无痕/受限环境下忽略
+  }
+}
+
+async function openBlankMenu(event: MouseEvent) {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('.ws-item')) return
   hideHover()
+  menu.blank = true
+  menu.workspaceId = ''
   menu.x = event.clientX
   menu.y = event.clientY
-  menu.workspaceId = ws.id
   menu.visible = true
   await nextTick()
+  positionMenu()
+}
+
+function onRailContextMenu(event: MouseEvent) {
+  event.preventDefault()
+  if ((event.target as HTMLElement | null)?.closest('.ws-item')) return
+  void openBlankMenu(event)
+}
+
+function positionMenu() {
   const el = menuEl.value
-  if (!el || menu.workspaceId !== ws.id) return
+  if (!el) return
   const margin = 4
   const width = el.offsetWidth
   const height = el.offsetHeight
   menu.x = Math.max(margin, Math.min(menu.x, window.innerWidth - width - margin))
   menu.y = Math.max(margin, Math.min(menu.y, window.innerHeight - height - margin))
+}
+
+const menuEl = ref<HTMLElement | null>(null)
+
+async function openMenu(event: MouseEvent, ws: Workspace) {
+  hideHover()
+  menu.blank = false
+  menu.x = event.clientX
+  menu.y = event.clientY
+  menu.workspaceId = ws.id
+  menu.visible = true
+  await nextTick()
+  if (!menuEl.value || menu.workspaceId !== ws.id || !menu.visible) return
+  positionMenu()
 }
 
 function closeMenu() {
@@ -795,26 +837,17 @@ async function removeWorkspace() {
 
 onMounted(() => {
   window.addEventListener('mousedown', closeMenu)
-  measureRows()
-  if (railListRef.value) {
-    listResizeObserver = new ResizeObserver(measureRows)
-    listResizeObserver.observe(railListRef.value)
-  }
 })
 onBeforeUnmount(() => {
   window.removeEventListener('mousedown', closeMenu)
   clearHoverTimer()
-  listResizeObserver?.disconnect()
-  listResizeObserver = null
 })
 </script>
 
 <template>
-  <aside class="rail" :class="{ list: listMode }" :style="{ width: railWidth + 'px' }">
+  <aside class="rail" :style="{ width: railWidth + 'px' }" @contextmenu="onRailContextMenu">
     <div
-      ref="railListRef"
       class="rail-list"
-      :style="listMode ? undefined : { gridTemplateRows: `repeat(${rowsPerColumn}, ${ITEM_SIZE}px)` }"
       @dragover="onListDragOver"
       @drop.prevent="onDrop"
     >
@@ -825,7 +858,6 @@ onBeforeUnmount(() => {
         :class="{
           active: row.ws.id === workspaces.activeId,
           dragging: drag.id === row.ws.id,
-          'is-child': listMode && row.depth > 0,
           'drop-before': drag.id && drag.targetId === row.ws.id && drag.pos === 'before',
           'drop-after':
             drag.id &&
@@ -835,11 +867,11 @@ onBeforeUnmount(() => {
                 index === displayRows.length - 1)),
           'drop-inside': drag.id && drag.targetId === row.ws.id && drag.pos === 'inside',
         }"
-        :style="listMode ? { paddingLeft: 7 + row.depth * 13 + 'px' } : undefined"
+        :style="{ paddingLeft: 7 + row.depth * 13 + 'px' }"
         :aria-label="wsTitle(row.ws)"
         draggable="true"
         @click="onItemClick(row.ws)"
-        @contextmenu.prevent="openMenu($event, row.ws)"
+        @contextmenu.prevent.stop="openMenu($event, row.ws)"
         @mouseenter="onItemMouseEnter($event, row.ws)"
         @mouseleave="onItemMouseLeave"
         @dragstart="onDragStart($event, row.ws)"
@@ -847,30 +879,28 @@ onBeforeUnmount(() => {
         @drop.prevent.stop="onDrop"
         @dragend="onDragEnd"
       >
-        <template v-if="listMode">
-          <button
-            v-if="row.hasChildren"
-            type="button"
-            class="tree-toggle"
-            :class="{ open: !row.collapsed }"
-            :title="row.collapsed ? '展开子工作区' : '折叠子工作区'"
-            :aria-label="row.collapsed ? '展开子工作区' : '折叠子工作区'"
-            @click.stop="toggleCollapse(row.ws.id)"
-            @mousedown.stop
-          >
-            <svg width="8" height="8" viewBox="0 0 8 8">
-              <path
-                d="M2 1l3.5 3L2 7"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </button>
-          <span v-else class="tree-toggle placeholder" />
-        </template>
+        <button
+          v-if="row.hasChildren"
+          type="button"
+          class="tree-toggle"
+          :class="{ open: !row.collapsed }"
+          :title="row.collapsed ? '展开子工作区' : '折叠子工作区'"
+          :aria-label="row.collapsed ? '展开子工作区' : '折叠子工作区'"
+          @click.stop="toggleCollapse(row.ws.id)"
+          @mousedown.stop
+        >
+          <svg width="8" height="8" viewBox="0 0 8 8">
+            <path
+              d="M2 1l3.5 3L2 7"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <span v-else class="tree-toggle placeholder" />
         <span
           class="avatar"
           :class="{
@@ -888,7 +918,7 @@ onBeforeUnmount(() => {
           />
           <template v-else>{{ row.ws.icon || initial(row.ws.name) }}</template>
         </span>
-        <span v-if="listMode" class="ws-name">{{ row.ws.name }}</span>
+        <span class="ws-name">{{ row.ws.name }}</span>
         <span
           v-if="terminals.workspaceClaudeState(row.ws.id)"
           class="ws-claude-badge"
@@ -907,19 +937,31 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="menu.visible" ref="menuEl" class="ctx-menu" :style="{ left: menu.x + 'px', top: menu.y + 'px' }" @mousedown.stop>
-      <button @click="openIconEditor">设置图标</button>
-      <button @click="startRename">{{ menuWs?.isCategory ? '重命名分类' : '重命名' }}</button>
-      <template v-if="!menuWs?.isCategory">
-        <button @click="openWorkspaceInExplorer">在资源管理器中打开</button>
-        <button @click="copyWorkspacePath">复制路径</button>
-        <button @click="changeWorkspacePath">修改路径</button>
+      <template v-if="menu.blank">
+        <button @click="addRootWorkspace">添加项目文件夹</button>
+        <button @click="addRootCategory">新建分类</button>
+        <button @click="addRootTempWorkspace">新建临时工作区</button>
+        <template v-if="parentIds.length">
+          <div class="ctx-sep"></div>
+          <button @click="expandAll">全部展开</button>
+          <button @click="collapseAll">全部折叠</button>
+        </template>
       </template>
-      <button @click="addSubWorkspace">添加子工作区</button>
-      <button @click="addSubCategory">添加子分类</button>
-      <button v-if="menuWs?.parentId" @click="moveToRoot">移出父级</button>
-      <button class="danger" @click="removeWorkspace">
-        {{ menuWs?.isCategory ? '移除分类' : '移除工作空间' }}
-      </button>
+      <template v-else>
+        <button @click="openIconEditor">设置图标</button>
+        <button @click="startRename">{{ menuWs?.isCategory ? '重命名分类' : '重命名' }}</button>
+        <template v-if="!menuWs?.isCategory">
+          <button @click="openWorkspaceInExplorer">在资源管理器中打开</button>
+          <button @click="copyWorkspacePath">复制路径</button>
+          <button @click="changeWorkspacePath">修改路径</button>
+        </template>
+        <button @click="addSubWorkspace">添加子工作区</button>
+        <button @click="addSubCategory">添加子分类</button>
+        <button v-if="menuWs?.parentId" @click="moveToRoot">移出父级</button>
+        <button class="danger" @click="removeWorkspace">
+          {{ menuWs?.isCategory ? '移除分类' : '移除工作空间' }}
+        </button>
+      </template>
     </div>
 
     <el-dialog
@@ -1117,7 +1159,6 @@ onBeforeUnmount(() => {
     </transition>
   </aside>
   <Splitter
-    v-if="listMode"
     direction="vertical"
     @resize="(delta: number) => layout.setWorkspaceRailWidth(layout.workspaceRailWidth + delta)"
   />
@@ -1131,48 +1172,44 @@ onBeforeUnmount(() => {
   border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   padding: 8px 6px;
   gap: 8px;
   flex-shrink: 0;
   position: relative;
 }
 .rail-list {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 40px;
-  gap: 8px;
-  justify-content: center;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 2px;
   flex: 1;
   min-height: 0;
   width: 100%;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+.rail-list::-webkit-scrollbar {
+  display: none;
 }
 .ws-item {
   position: relative;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 100%;
+  height: 26px;
+  border-radius: 6px;
+  padding: 0 7px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 5px;
   cursor: pointer;
   flex-shrink: 0;
   transition: background-color 0.14s ease;
 }
 .ws-item:hover {
   background: rgba(128, 128, 128, 0.2);
-}
-.ws-item:hover .avatar {
-  opacity: 1;
-  transform: scale(1.06);
-}
-.ws-item:not(.active):hover .avatar {
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
-}
-.ws-item:active .avatar {
-  transform: scale(0.98);
 }
 .ws-item.dragging {
   opacity: 0.35;
@@ -1182,8 +1219,8 @@ onBeforeUnmount(() => {
 .ws-item.drop-after::after {
   content: '';
   position: absolute;
-  left: 5px;
-  right: 5px;
+  left: 3px;
+  right: 3px;
   height: 2px;
   border-radius: 1px;
   background: var(--accent);
@@ -1200,26 +1237,26 @@ onBeforeUnmount(() => {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 .avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
   color: #fff;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.85;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  opacity: 1;
+  flex-shrink: 0;
 }
 .avatar.emoji {
   font-weight: 400;
-  font-size: 17px;
+  font-size: 11px;
   line-height: 1;
   font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
 }
 .avatar.image {
-  padding: 2px;
+  padding: 1px;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -1227,19 +1264,13 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: 3px;
   display: block;
   pointer-events: none;
   user-select: none;
 }
-.ws-item.active .avatar {
-  opacity: 1;
-  box-shadow: 0 0 0 2px var(--bg-activity), 0 0 0 3.5px var(--accent);
-}
 .ws-claude-badge {
-  position: absolute;
-  top: 0;
-  right: 0;
+  position: static;
   width: 11px;
   height: 11px;
   padding: 0;
@@ -1254,6 +1285,7 @@ onBeforeUnmount(() => {
   line-height: 1;
   color: #fff;
   pointer-events: none;
+  flex-shrink: 0;
 }
 .ws-claude-badge.running {
   background: var(--icon-blue);
@@ -1275,12 +1307,6 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   pointer-events: none;
 }
-.rail:not(.list) .ws-missing-dot {
-  position: absolute;
-  right: 3px;
-  bottom: 3px;
-  box-shadow: 0 0 0 1.5px var(--bg-activity);
-}
 @keyframes ws-badge-pulse {
   0%,
   100% {
@@ -1289,30 +1315,6 @@ onBeforeUnmount(() => {
   50% {
     opacity: 0.45;
   }
-}
-/* 列表布局：16px 小图标 + 项目名称 */
-.rail.list .rail-list {
-  display: flex;
-  flex-direction: column;
-  /* 覆盖基础样式里用于图标布局水平居中的 justify-content，
-     纵向 flex 下内容超高时居中会把顶部溢出变成滚不到的空白 */
-  justify-content: flex-start;
-  gap: 2px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: none;
-}
-.rail.list .rail-list::-webkit-scrollbar {
-  display: none;
-}
-.rail.list .ws-item {
-  width: 100%;
-  height: 26px;
-  border-radius: 6px;
-  padding: 0 7px;
-  box-sizing: border-box;
-  justify-content: flex-start;
-  gap: 5px;
 }
 .tree-toggle {
   width: 12px;
@@ -1340,31 +1342,10 @@ onBeforeUnmount(() => {
   cursor: default;
   pointer-events: none;
 }
-.rail.list .ws-item:hover .avatar {
-  transform: none;
-  box-shadow: none;
+.ws-item.active {
+  background: var(--accent-soft);
 }
-.rail.list .avatar {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  font-size: 9px;
-  opacity: 1;
-  flex-shrink: 0;
-}
-.rail.list .avatar.emoji {
-  font-size: 11px;
-}
-.rail.list .avatar.image {
-  padding: 1px;
-}
-.rail.list .avatar-img {
-  border-radius: 3px;
-}
-.rail.list .ws-item.active .avatar {
-  box-shadow: none;
-}
-.rail.list .ws-name {
+.ws-name {
   flex: 1;
   min-width: 0;
   font-size: 12px;
@@ -1376,21 +1357,14 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   pointer-events: none;
 }
-.rail.list .ws-item.active {
-  background: var(--accent-soft);
-}
-.rail.list .ws-item.active .ws-name {
+.ws-item.active .ws-name {
   color: var(--text);
   font-weight: 600;
 }
-.rail.list .ws-claude-badge {
-  position: static;
-  flex-shrink: 0;
-}
-.rail.list .ws-item.drop-before::before,
-.rail.list .ws-item.drop-after::after {
-  left: 3px;
-  right: 3px;
+.ctx-sep {
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--border-strong);
 }
 .ctx-menu {
   position: fixed;
